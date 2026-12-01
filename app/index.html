@@ -10,7 +10,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="app.css?v=7">
 <link rel="stylesheet" href="cab.css?v=1">
 </head>
 <body>
@@ -24,20 +24,17 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <!-- 1. Объект и цена -->
 <section id="s-home" class="screen">
   <div class="hero">
-    <h1>Выписка из ЕГРН</h1>
-    <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР.</p>
-    <div class="price"><b id="price">500 ₽</b><span>от нескольких часов до двух дней</span></div>
+    <div class="hero-top"><h1>Выписка из ЕГРН</h1><b id="price">500 ₽</b></div>
+    <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР. Срок — от нескольких часов до двух дней.</p>
   </div>
   <div id="order-banner" class="banner hidden"></div>
   <div class="steps" data-active="0"></div>
   <h2>На какой объект нужна выписка?</h2>
   <div class="kinds" id="kinds"></div>
-  <div class="warn">⚠️ <span>ФИО собственника в выписке нет — так по закону. Для наследства, нотариуса и банка она не подойдёт.</span></div>
-  <p class="muted">Нужна выписка с ФИО на своё жильё? Закажите сами по бесплатным инструкциям Госуслуг:</p>
-  <div class="row2">
-    <button class="chip" data-guide="simple">📘 Простая</button>
-    <button class="chip" data-guide="ext">📘 Расширенная</button>
-  </div>
+  <div class="warn">⚠️ <span>У нас — <b class="pv">500 ₽</b>, без ФИО собственника: так по закону. Для информации — да, для нотариуса и банка — нет. С ФИО заказывает сам собственник.</span></div>
+  <p class="gcap">Инструкции для Госуслуг:</p>
+  <button class="gbtn" data-guide="simple"><span>📘 Инструкция заказа простой выписки</span><em class="free">бесплатно</em></button>
+  <button class="gbtn" data-guide="ext"><span>📘 Инструкция заказа расширенной выписки с планом</span><em>580 ₽<small>на Госуслугах</small></em></button>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-address">Далее — адрес объекта</button></div>
 </section>
@@ -141,6 +138,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <h1 class="cab-h">Кабинет</h1>
   <div class="cab-top">
     <button class="tool" data-cab="take">📥 Забрать у Дины</button>
+    <button class="tool" data-cab="take_stas">📥 Забрать у Стаса</button>
     <button class="tool" data-cab="upload">📎 Загрузить выписку</button>
     <button class="tool sq" data-cab="refresh" aria-label="Обновить">🔄</button>
   </div>
@@ -185,7 +183,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=5"></script>
-<script src="cab.js?v=1"></script>
+<script src="app.js?v=6"></script>
+<script src="cab.js?v=2"></script>
 </body>
 </html>

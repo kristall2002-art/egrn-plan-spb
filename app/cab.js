@@ -191,7 +191,8 @@
     addr_none: "Клиенту уйдёт стандартный ответ «Нет в Росреестре» — выписку не получить. Отправить?",
     dina_send: "Отправить заказ Дине в MAX с аккаунта Сергея?",
     deliver: "Отправить выписку заказчику? Заказ станет «выдан».",
-    take: "Забрать у Дины последний архив из её чата в MAX? До пары минут."
+    take: "Забрать у Дины последний архив из её чата в MAX? До пары минут.",
+    take_stas: "Забрать у Стаса последнюю выписку из его чата в Telegram? До пары минут."
   };
 
   function onCard(t) {
@@ -238,6 +239,7 @@
     if ((v = t.getAttribute("data-cab"))) {
       if (v === "refresh") { load(); E.toast("Обновил"); }
       if (v === "take") ask(ASK.take, function () { act({ act: "dina_take" }); });
+      if (v === "take_stas") ask(ASK.take_stas, function () { act({ act: "stas_take" }); });
       if (v === "upload") $("cab-file").click();
       return;
     }

@@ -103,6 +103,7 @@
     api("hello", { again: !!again }).then(function (d) {
       st.price = d.price || 500;
       $("price").textContent = rub(st.price);
+      Array.prototype.forEach.call(document.querySelectorAll(".pv"), function (el) { el.textContent = rub(st.price); });
       $("order").textContent = "Заказать — " + rub(st.price);
       $("pay").textContent = "🔒 Оплатить " + rub(st.price);
       var b = $("order-banner");

@@ -5,8 +5,8 @@
   padding: 9px 4px; border-radius: 14px; line-height: 1.15; }
 .adm-sw button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
 .cab-h { font-size: 24px; margin: 12px 0 10px; }
-.cab-top { display: flex; gap: 8px; margin-bottom: 10px; }
-.tool { flex: 1; border: 1.3px solid var(--teal-m); background: #fff; color: var(--teal-d); border-radius: 12px; padding: 9px 8px;
+.cab-top { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tool { flex: 1 1 40%; border: 1.3px solid var(--teal-m); background: #fff; color: var(--teal-d); border-radius: 12px; padding: 9px 8px;
   font: inherit; font-size: 13.5px; font-weight: 600; }
 .tool.sq { flex: 0 0 44px; padding: 9px 0; }
 .tool.wide { width: 100%; margin: 6px 0 12px; }
