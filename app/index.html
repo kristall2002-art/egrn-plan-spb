@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Выписки ЕГРН</title>
+<script src="https://st.max.ru/js/max-web-app.js"></script>
+<link rel="stylesheet" href="app.css?v=3">
+</head>
+<body>
+<main id="app">
+<div id="preview-note" class="preview hidden">Просмотр до подключения в MAX: заказ не создаётся, оплата выключена, в чат ничего не уходит.</div>
+
+<!-- 1. Объект и цена -->
+<section id="s-home" class="screen">
+  <div class="hero">
+    <h1>Выписка из ЕГРН</h1>
+    <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР.</p>
+    <div class="price"><b id="price">500 ₽</b><span>от нескольких часов до двух дней</span></div>
+  </div>
+  <div id="order-banner" class="banner hidden"></div>
+  <div class="steps" data-active="0"></div>
+  <h2>На какой объект нужна выписка?</h2>
+  <div class="kinds" id="kinds"></div>
+  <div class="warn">⚠️ <span>ФИО собственника в выписке нет — так по закону. Для наследства, нотариуса и банка она не подойдёт.</span></div>
+  <p class="muted">Нужна выписка с ФИО на своё жильё? Закажите сами по бесплатным инструкциям Госуслуг:</p>
+  <div class="row2">
+    <button class="chip" data-guide="simple">📘 Простая</button>
+    <button class="chip" data-guide="ext">📘 Расширенная</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="main" id="to-address">Далее — адрес объекта</button></div>
+</section>
+
+<!-- 2. Адрес или кадастровый номер -->
+<section id="s-address" class="screen hidden">
+  <div class="steps" data-active="1"></div>
+  <div class="picked"><span id="picked-kind">🏠 Квартира</span><button class="link" data-go="home">Изменить</button></div>
+  <div class="seg" id="seg">
+    <button data-mode="address" class="on">Адрес</button>
+    <button data-mode="cad">Кадастровый номер</button>
+  </div>
+  <label class="lbl" id="addr-label" for="addr">Адрес квартиры</label>
+  <textarea id="addr" rows="2" autocomplete="off" spellcheck="false"></textarea>
+  <p class="hint" id="addr-hint"></p>
+  <div id="ask" class="ask hidden"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="main" id="check">Проверить адрес</button></div>
+</section>
+
+<!-- 3. Проверка в Росреестре -->
+<section id="s-checking" class="screen hidden">
+  <div class="steps" data-active="1"></div>
+  <div class="center">
+    <div class="spin"></div>
+    <h2>Проверяем адрес в Росреестре</h2>
+    <p class="muted">Обычно до двух минут. Можно не закрывать приложение — ответ появится здесь.</p>
+    <p class="addr-box" id="checking-addr"></p>
+  </div>
+</section>
+
+<!-- 4. Подтверждение и куда прислать -->
+<section id="s-confirm" class="screen hidden">
+  <div class="steps" data-active="1"></div>
+  <div id="result" class="result"></div>
+  <h2>Куда прислать выписку</h2>
+  <label class="radio on" data-delivery="max"><i></i><span><b>В чат с ботом в MAX</b><small>придёт сюда, в этот чат</small></span></label>
+  <label class="radio" data-delivery="email"><i></i><span><b>На Email</b><small>PDF на почту</small></span></label>
+  <input id="email" class="hidden" type="email" inputmode="email" placeholder="Ваша почта" autocomplete="email">
+  <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/offerta.html">договор-оферту</a>.
+    Как мы обрабатываем данные — в <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/politika.html">Политике обработки персональных данных</a>.</p>
+  <p id="confirm-err" class="err hidden"></p>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="main" id="order">Заказать — 500 ₽</button>
+    <button class="ghost" id="fix">Исправить адрес</button>
+  </div>
+</section>
+
+<!-- 5. Оплата и статус заказа -->
+<section id="s-pay" class="screen hidden">
+  <div class="steps" data-active="2"></div>
+  <div class="card">
+    <h3 id="pay-title">Заказ</h3>
+    <dl>
+      <dt>Адрес</dt><dd id="pay-addr"></dd>
+      <dt>Срок</dt><dd>от нескольких часов до двух дней</dd>
+      <dt>Куда придёт</dt><dd id="pay-where"></dd>
+    </dl>
+  </div>
+  <div id="pay-state"></div>
+  <div class="spacer"></div>
+  <div class="bottom" id="pay-bottom">
+    <button class="main" id="pay">🔒 Оплатить 500 ₽</button>
+    <p class="note">Откроется защищённая страница ЮKassa. Кнопка оплаты есть и в чате с ботом.</p>
+  </div>
+</section>
+
+<!-- 6. Адрес — к боту в чат -->
+<section id="s-handoff" class="screen hidden">
+  <div class="steps" data-active="1"></div>
+  <div class="center">
+    <div class="big">💬</div>
+    <h2>Продолжим в чате с ботом</h2>
+    <p id="handoff-text" class="pre"></p>
+    <p class="addr-box" id="handoff-addr"></p>
+  </div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="main" id="copy">Скопировать адрес</button>
+    <button class="ghost" data-go="address">Ввести другой адрес</button>
+  </div>
+</section>
+
+<!-- 7. Регион, где выписку не получить -->
+<section id="s-refused" class="screen hidden">
+  <div class="center">
+    <div class="big">😔</div>
+    <p id="refused-text" class="pre"></p>
+  </div>
+  <div class="row2">
+    <button class="chip" data-guide="simple">📘 Простая</button>
+    <button class="chip" data-guide="ext">📘 Расширенная</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="ghost" data-go="address">Ввести другой адрес</button></div>
+</section>
+
+<!-- Открыто не из MAX -->
+<section id="s-auth" class="screen hidden">
+  <div class="center">
+    <div class="big">📱</div>
+    <h2>Откройте приложение из бота</h2>
+    <p class="muted">Приложение работает внутри MAX: откройте чат «Заказ выписки ЕГРН БОТ» и нажмите «Открыть».</p>
+  </div>
+</section>
+
+</main>
+<div id="toast" class="toast hidden"></div>
+<script src="app.js?v=3"></script>
+</body>
+</html>

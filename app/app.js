@@ -1,0 +1,303 @@
+// Мини-приложение «Выписки ЕГРН» в MAX. Логика заказа — на сервере (/api/*), здесь только экраны.
+(function () {
+  "use strict";
+  var W = window.WebApp || null;
+  var INIT = (W && W.initData) || "";
+  var PREVIEW = INIT ? "" : (new URLSearchParams(location.search).get("preview") || "");
+  var KINDS = [
+    ["flat", "🏠", "Квартира", "квартиры", "Санкт-Петербург, ул. Ленина, д. 20, кв. 15"],
+    ["room", "🏢", "Нежилое помещение", "помещения, с его номером", "Санкт-Петербург, ул. Ленина, д. 20, пом. 3-Н"],
+    ["parking", "🚗", "Машино-место", "машино-места, с его номером", "Санкт-Петербург, ул. Ленина, д. 20, машино-место 15"],
+    ["land", "🌳", "Земельный участок", "участка", "Ленинградская обл., Всеволожский р-н, СНТ «Ромашка», уч. 15"],
+    ["house", "🏡", "Дом, здание", "дома или здания", "Санкт-Петербург, ул. Ленина, д. 20"],
+    ["other", "📦", "Другой объект", "объекта", "Санкт-Петербург, ул. Ленина, д. 20, гараж 5"]
+  ];
+  var CAD_EXAMPLE = "78:00:0000000:0000";
+  // API — на нашем сервере; страница — на GitHub Pages (адрес в кабинете MAX) или на самом сервере
+  var API = (/github\.io$/.test(location.hostname) ? "https://egrn-app.152-53-60-176.nip.io" : "") + "/api/";
+  var STEPS = ["Объект", "Адрес", "Оплата", "Выписка"];
+  var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
+             history: [], poll: null, payUrl: null };
+
+  function $(id) { return document.getElementById(id); }
+  function kindOf(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i]; return KINDS[0]; }
+  function rub(n) { return n + " ₽"; }
+
+  function api(path, body) {
+    return fetch(API + path, {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Max-Init-Data": INIT, "X-Preview": PREVIEW },
+      body: JSON.stringify(body || {})
+    }).then(function (r) {
+      return r.json().catch(function () { return { status: "error" }; }).then(function (d) {
+        if (r.status === 401) { show("auth"); throw new Error("auth"); }
+        return d;
+      });
+    });
+  }
+
+  function toast(text, ms) {
+    var t = $("toast"); t.textContent = text; t.classList.remove("hidden");
+    clearTimeout(toast.h); toast.h = setTimeout(function () { t.classList.add("hidden"); }, ms || 2600);
+  }
+
+  function stopPoll() { if (st.poll) { clearTimeout(st.poll); st.poll = null; } }
+
+  function show(name, noHistory) {
+    var cur = document.querySelector(".screen:not(.hidden)");
+    var curName = cur ? cur.id.slice(2) : null;
+    if (!noHistory && curName && curName !== name && ["checking", "auth"].indexOf(curName) < 0) st.history.push(curName);
+    Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
+    $("s-" + name).classList.remove("hidden");
+    window.scrollTo(0, 0);
+    if (W && W.BackButton) { try { name === "home" || name === "auth" ? W.BackButton.hide() : W.BackButton.show(); } catch (e) {} }
+  }
+
+  function back() {
+    stopPoll();
+    var prev = st.history.pop() || "home";
+    if (prev === "checking") prev = "address";
+    show(prev, true);
+  }
+
+  function drawSteps() {
+    Array.prototype.forEach.call(document.querySelectorAll(".steps"), function (el) {
+      var a = +el.getAttribute("data-active");
+      el.innerHTML = STEPS.map(function (n, i) {
+        var c = i < a ? "done" : i === a ? "cur" : "";
+        return '<div class="st ' + c + '"><i>' + (i < a ? "✓" : "") + "</i><span>" + n + "</span></div>";
+      }).join("");
+    });
+  }
+
+  function drawKinds() {
+    $("kinds").innerHTML = KINDS.map(function (k) {
+      return '<button class="kind' + (k[0] === st.kind ? " on" : "") + '" data-kind="' + k[0] + '"><em>' + k[1] +
+        "</em><span>" + k[2] + "</span></button>";
+    }).join("");
+  }
+
+  function drawAddress() {
+    var k = kindOf(st.kind);
+    $("picked-kind").textContent = k[1] + " " + k[2];
+    var cad = st.mode === "cad";
+    Array.prototype.forEach.call($("seg").children, function (b) { b.classList.toggle("on", b.getAttribute("data-mode") === st.mode); });
+    $("addr-label").textContent = cad ? "Кадастровый номер" : "Адрес " + k[3];
+    $("addr").setAttribute("placeholder", cad ? CAD_EXAMPLE : k[4]);
+    $("addr").setAttribute("inputmode", cad ? "numeric" : "text");
+    $("addr-hint").textContent = cad ? "Например: " + CAD_EXAMPLE + ". Можно вместе с адресом." :
+      (st.kind === "flat" ? "Одной строкой: город, улица, дом, литера (если есть), номер квартиры." :
+        st.kind === "room" ? "Не знаете номер помещения — напишите адрес дома, уточним." : "Одной строкой. Например: " + k[4]);
+  }
+
+  // ── вход ──
+  function hello(again) {
+    if (!INIT && !PREVIEW) { show("auth", true); return; }
+    if (PREVIEW) $("preview-note").classList.remove("hidden");
+    api("hello", { again: !!again }).then(function (d) {
+      st.price = d.price || 500;
+      $("price").textContent = rub(st.price);
+      $("order").textContent = "Заказать — " + rub(st.price);
+      $("pay").textContent = "🔒 Оплатить " + rub(st.price);
+      var b = $("order-banner");
+      if (d.order) {
+        st.order = d.order;
+        var s = { awaiting_payment: "ждёт оплату", paid: "оплачен, выписка в работе", delivered: "выписка отправлена" }[d.order.status] || "";
+        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + '<br><button class="link" id="open-order">Открыть заказ</button>';
+        b.classList.remove("hidden");
+        $("open-order").onclick = function () { openOrder(d.order); };
+      } else b.classList.add("hidden");
+    }).catch(function () {});
+  }
+
+  // ── адрес ──
+  function sendAddress() {
+    var text = $("addr").value.trim();
+    if (!text) { $("addr").focus(); return; }
+    $("check").disabled = true;
+    api("address", { kind: st.kind, text: text, asked: st.asked }).then(function (d) {
+      $("check").disabled = false;
+      var ask = $("ask");
+      if (d.status === "ask") {
+        st.asked = d.asked || st.asked + 1;
+        ask.textContent = d.text; ask.classList.remove("hidden");
+        if (d.full && st.kind === "flat") $("addr").value = d.full + ", ";
+        $("addr").focus();
+        return;
+      }
+      if (d.status === "bad") { ask.textContent = d.text; ask.classList.remove("hidden"); return; }
+      ask.classList.add("hidden");
+      if (d.status === "refused") { $("refused-text").textContent = d.text.replace(/^😔\s*/, ""); show("refused"); return; }
+      if (d.status === "handoff") { handoff(d); return; }
+      if (d.job) { st.job = d.job; $("checking-addr").textContent = d.address; show("checking"); pollCheck(d); }
+    }).catch(function (e) { $("check").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  function pollCheck(d) {
+    stopPoll();
+    if (d.status === "checking") {
+      st.poll = setTimeout(function () {
+        api("check", { job: st.job }).then(pollCheck).catch(function () { st.poll = setTimeout(function () { pollCheck(d); }, 4000); });
+      }, 3000);
+      return;
+    }
+    if (d.status === "gone") { toast("Проверка устарела — введите адрес ещё раз."); show("address", true); return; }
+    if (d.status === "handoff") { handoff(d); return; }
+    confirmScreen(d);
+  }
+
+  function handoff(d) {
+    $("handoff-text").textContent = d.text;
+    $("handoff-addr").textContent = d.copy || d.address;
+    st.copy = d.copy || d.address;
+    show("handoff");
+  }
+
+  function esc(s) { var x = document.createElement("div"); x.textContent = s == null ? "" : String(s); return x.innerHTML; }
+
+  function confirmScreen(d) {
+    var r = $("result");
+    if (d.status === "found") {
+      var o = d.object || {};
+      r.className = "result ok";
+      r.innerHTML = '<b class="t">✅ Нашли в Росреестре</b><div class="addr">' + esc(o.address || d.address) + "</div>" +
+        (o.cad ? "<small>Кадастровый номер " + esc(o.cad) + "</small>" : "") +
+        (o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "");
+    } else {
+      r.className = "result wait";
+      r.innerHTML = '<b class="t">📝 Адрес принят</b><div class="addr">' + esc(d.address) + "</div><small>" + esc(d.text || "") + "</small>";
+    }
+    $("confirm-err").classList.add("hidden");
+    show("confirm");
+  }
+
+  function setDelivery(v) {
+    st.delivery = v;
+    Array.prototype.forEach.call(document.querySelectorAll(".radio"), function (el) {
+      el.classList.toggle("on", el.getAttribute("data-delivery") === v);
+    });
+    $("email").classList.toggle("hidden", v !== "email");
+    if (v === "email") $("email").focus();
+  }
+
+  function makeOrder() {
+    $("order").disabled = true;
+    api("order", { job: st.job, delivery: st.delivery, email: $("email").value.trim() }).then(function (d) {
+      $("order").disabled = false;
+      var err = $("confirm-err");
+      if (d.status === "pay") { st.payUrl = d.url; openOrder(d.order); return; }
+      if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
+      if (d.status === "busy") return;
+      err.textContent = d.text || "Не получилось. Попробуйте ещё раз."; err.classList.remove("hidden");
+      if (d.status === "gone") setTimeout(function () { show("address", true); }, 1500);
+    }).catch(function (e) { $("order").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  // ── заказ: оплата и что с ним ──
+  function openOrder(o) {
+    st.order = o;
+    $("pay-title").textContent = "Заказ №" + o.short;
+    $("pay-addr").textContent = o.address;
+    $("pay-where").textContent = o.where;
+    drawOrder(o);
+    show("pay");
+    pollOrder();
+  }
+
+  function drawOrder(o) {
+    var s = o.status, box = $("pay-state"), bottom = $("pay-bottom");
+    var steps = [["Адрес принят", "done"],
+      ["Оплата", s === "awaiting_payment" ? "cur" : (s === "paid" || s === "delivered") ? "done" : "cur"],
+      ["Заказываем выписку в Росреестре", s === "paid" ? "cur" : s === "delivered" ? "done" : ""],
+      ["Выписка приходит " + o.where.replace("сюда, в этот чат", "в чат с ботом"), s === "delivered" ? "done" : ""]];
+    var head = "";
+    if (s === "awaiting_payment") {
+      head = '<div class="total"><span>К оплате</span><b>' + rub(o.amount || st.price) + "</b></div>" +
+        '<p class="muted" style="color:#182026;font-weight:600">Способы оплаты на странице ЮKassa</p>' +
+        '<div class="methods"><span>SberPay</span><span>СБП</span><span>Банковская карта</span><span>ЮMoney</span></div>';
+      steps[1][0] = "Ждём оплату — бот увидит её сам";
+    } else if (s === "paid") {
+      head = '<div class="result ok"><b class="t">✅ Оплата получена — заказ в работе</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where) + ".</small></div>";
+    } else if (s === "delivered") {
+      head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>";
+    } else {
+      head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» в чате с ботом — он сделает новую ссылку на этот же заказ.</small></div>';
+    }
+    box.innerHTML = head + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
+      return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
+    }).join("") + "</ul>";
+    bottom.classList.toggle("hidden", s !== "awaiting_payment");
+  }
+
+  function pollOrder() {
+    stopPoll();
+    if (!st.order || ["delivered", "canceled", "expired", "mismatch"].indexOf(st.order.status) >= 0) return;
+    st.poll = setTimeout(function () {
+      api("status", { oid: st.order.oid }).then(function (d) {
+        if (d.order) {
+          var changed = d.order.status !== st.order.status;
+          st.order = d.order;
+          if (changed) drawOrder(d.order);
+        }
+        pollOrder();
+      }).catch(function () { pollOrder(); });
+    }, 5000);
+  }
+
+  function openLink(url) {
+    url = new URL(url, location.href).href;
+    try { if (W && W.openLink) { W.openLink(url); return; } } catch (e) {}
+    window.open(url, "_blank");
+  }
+
+  function pay() {
+    var go = function (url) { api("press", { what: "pay" }).catch(function () {}); openLink(url); };
+    if (st.payUrl) { go(st.payUrl); return; }
+    // ссылка есть в чате с ботом; из приложения — та же, если заказ ещё свежий
+    api("order", { job: st.job }).then(function (d) { if (d.url) { st.payUrl = d.url; go(d.url); } else toast("Нажмите «Оплатить» в чате с ботом."); })
+      .catch(function () { toast("Нажмите «Оплатить» в чате с ботом."); });
+  }
+
+  function copyAddr() {
+    var text = st.copy || "";
+    var done = function () { toast("Адрес скопирован. Закройте приложение и отправьте его боту."); api("press", { what: "copy" }).catch(function () {}); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, fallback);
+    } else fallback();
+    function fallback() {
+      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
+      try { document.execCommand("copy"); done(); } catch (e) { toast("Не удалось скопировать — выделите адрес и скопируйте вручную."); }
+      document.body.removeChild(t);
+    }
+  }
+
+  function guide(key) {
+    api("guide", { key: key }).then(function (d) {
+      toast(d.status === "sent" ? "Инструкция отправлена в чат с ботом." : "Не получилось отправить. Попробуйте ещё раз.");
+    }).catch(function () {});
+  }
+
+  // ── события ──
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button, a, label");
+    if (!t) return;
+    var v;
+    if ((v = t.getAttribute("data-kind"))) { st.kind = v; drawKinds(); return; }
+    if ((v = t.getAttribute("data-guide"))) { guide(v); return; }
+    if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
+    if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
+    if ((v = t.getAttribute("data-link"))) { e.preventDefault(); openLink(v); return; }
+    if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } show(v); return; }
+  });
+  $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };
+  $("check").onclick = sendAddress;
+  $("order").onclick = makeOrder;
+  $("fix").onclick = function () { api("press", { what: "fix" }).catch(function () {}); st.asked = 0; show("address"); };
+  $("pay").onclick = pay;
+  $("copy").onclick = copyAddr;
+  if (W && W.BackButton) { try { W.BackButton.onClick(back); } catch (e) {} }
+
+  drawSteps(); drawKinds(); drawAddress();
+  show("home", true);
+  hello(false);
+  window.__egrn = { st: st, show: show };  // для проверки
+})();
