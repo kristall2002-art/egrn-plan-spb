@@ -10,10 +10,15 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=4">
+<link rel="stylesheet" href="app.css?v=5">
+<link rel="stylesheet" href="cab.css?v=1">
 </head>
 <body>
 <main id="app">
+<!-- Админу: переключатель «Клиент | Кабинет | Сообщения бота» (cab.js; сервер отдаёт кабинет только админам) -->
+<div id="adm" class="adm hidden">
+  <div class="adm-sw"><button data-adm="client">Клиент</button><button data-adm="cab">Кабинет</button><button data-adm="msgs">Сообщения бота</button></div>
+</div>
 <div id="preview-note" class="preview hidden">Просмотр до подключения в <span class="pf-name">MAX</span>: заказ не создаётся, оплата выключена, в чат ничего не уходит.</div>
 
 <!-- 1. Объект и цена -->
@@ -131,6 +136,43 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="bottom"><button class="ghost" data-go="address">Ввести другой адрес</button></div>
 </section>
 
+<!-- Кабинет админа -->
+<section id="s-cab" class="screen hidden">
+  <h1 class="cab-h">Кабинет</h1>
+  <div class="cab-top">
+    <button class="tool" data-cab="take">📥 Забрать у Дины</button>
+    <button class="tool" data-cab="upload">📎 Загрузить выписку</button>
+    <button class="tool sq" data-cab="refresh" aria-label="Обновить">🔄</button>
+  </div>
+  <div class="tabs" id="cab-tabs">
+    <button data-tab="orders" class="on">Заказы <b id="cnt-orders" class="cnt hidden"></b></button>
+    <button data-tab="week">Неделя</button>
+    <button data-tab="clients">Клиенты <b id="cnt-clients" class="cnt hidden"></b></button>
+  </div>
+  <div id="cab-wait" class="wait hidden"></div>
+  <div id="cab-list"><p class="muted">Загружаю…</p></div>
+  <input type="file" id="cab-file" class="hidden" accept=".pdf,.zip,.xml,.sig,application/pdf,application/zip">
+</section>
+
+<!-- Переписка с клиентом и ответ -->
+<section id="s-conv" class="screen hidden">
+  <div class="conv-head"><b id="conv-name"></b><span id="conv-pf" class="badge"></span></div>
+  <div id="conv-list" class="conv"></div>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <textarea id="conv-text" rows="3" placeholder="Ответ клиенту — уйдёт от бота как «Ответ техподдержки»"></textarea>
+    <button class="main" id="conv-send">Отправить ответ</button>
+  </div>
+</section>
+
+<!-- Ответы бота на нажатия в кабинете -->
+<section id="s-msgs" class="screen hidden">
+  <h1 class="cab-h">Сообщения бота</h1>
+  <p class="muted">Что бот ответил на ваши нажатия в кабинете. Тревоги и уведомления о заказах бот, как раньше, присылает в чат.</p>
+  <button class="tool wide" id="msgs-chat">💬 Открыть чат с ботом</button>
+  <div id="msgs-list"></div>
+</section>
+
 <!-- Открыто не из бота -->
 <section id="s-auth" class="screen hidden">
   <div class="center">
@@ -142,6 +184,8 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 
 </main>
 <div id="toast" class="toast hidden"></div>
-<script src="app.js?v=4"></script>
+<div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
+<script src="app.js?v=5"></script>
+<script src="cab.js?v=1"></script>
 </body>
 </html>

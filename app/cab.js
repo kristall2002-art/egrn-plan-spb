@@ -1,0 +1,250 @@
+// Кабинет админа в мини-приложении выписок: переключатель «Клиент | Кабинет | Сообщения бота», «Ждут вас», вкладки
+// «Заказы | Неделя | Клиенты», карточки с действиями бота. Данные и права — на сервере (/api/cab*, cabinet.py).
+(function () {
+  "use strict";
+  var E = window.__egrn;
+  if (!E) return;
+  var st = { tab: "orders", data: null, conv: null, mode: null, busy: false };
+  var PF = { tg: "Telegram", max: "MAX" };
+  var BOT = E.TG ? "https://t.me/egrn_plan_spb_bot" : "https://max.ru/id780453702801_2_bot";
+  function $(id) { return document.getElementById(id); }
+  var esc = E.esc;
+
+  E.onHello = function (d) {
+    if (!d.admin || st.mode) return;
+    $("adm").classList.remove("hidden");
+    mode("cab");
+  };
+
+  function mode(m) {
+    st.mode = m;
+    Array.prototype.forEach.call($("adm").querySelectorAll("button"), function (b) {
+      b.classList.toggle("on", b.getAttribute("data-adm") === m);
+    });
+    E.stopPoll();
+    if (m === "client") { E.show("home"); return; }
+    if (m === "msgs") { E.show("msgs"); notes(); return; }
+    E.show("cab"); load();
+  }
+
+  // ── подтверждение (в мини-приложениях confirm() есть не везде) ──
+  function ask(text, yes) {
+    $("sheet-text").textContent = text;
+    $("sheet").classList.remove("hidden");
+    $("sheet-yes").onclick = function () { $("sheet").classList.add("hidden"); yes(); };
+    $("sheet-no").onclick = function () { $("sheet").classList.add("hidden"); };
+  }
+
+  function load() {
+    E.api("cab", {}).then(function (d) {
+      if (d.status !== "ok") { $("cab-list").innerHTML = '<p class="muted">Кабинет доступен только админам бота.</p>'; return; }
+      st.data = d; draw();
+    }).catch(function (e) { if (e.message !== "auth") $("cab-list").innerHTML = '<p class="muted">Нет связи. Нажмите 🔄.</p>'; });
+  }
+
+  function cnt(id, n) { var el = $(id); el.textContent = n || ""; el.classList.toggle("hidden", !n); }
+
+  function draw() {
+    var d = st.data, c = d.counts;
+    var waitN = c.clients + c.checks + c.paid + c.takes;
+    cnt("cnt-orders", waitN); cnt("cnt-clients", c.clients);
+    Array.prototype.forEach.call($("cab-tabs").children, function (b) { b.classList.toggle("on", b.getAttribute("data-tab") === st.tab); });
+    var parts = [];
+    if (c.clients) parts.push(c.clients + " " + plural(c.clients, "клиент ждёт", "клиента ждут", "клиентов ждут") + " ответа");
+    if (c.checks) parts.push(c.checks + " " + plural(c.checks, "адрес", "адреса", "адресов") + " на проверке");
+    if (c.paid) parts.push(c.paid + " " + plural(c.paid, "заказ оплачен", "заказа оплачены", "заказов оплачены") + " и не " + (c.paid === 1 ? "выдан" : "выданы"));
+    if (c.takes) parts.push(c.takes + " " + plural(c.takes, "выписка забрана", "выписки забраны", "выписок забрано") + " и не " + (c.takes === 1 ? "отправлена" : "отправлены"));
+    var w = $("cab-wait");
+    w.innerHTML = parts.length ? "⚠️ <b>Ждут вас:</b> " + esc(parts.join(", ")) : "✅ Сейчас никто не ждёт";
+    w.className = "wait" + (parts.length ? "" : " ok");
+    $("cab-list").innerHTML = st.tab === "week" ? week(d.week) : st.tab === "clients" ? clients(d.clients) : orders(d);
+  }
+
+  function plural(n, a, b, c) {
+    var m = n % 10, h = n % 100;
+    return m === 1 && h !== 11 ? a : m >= 2 && m <= 4 && (h < 12 || h > 14) ? b : c;
+  }
+
+  function btn(label, attrs, cls) {
+    var a = Object.keys(attrs).map(function (k) { return " data-" + k + '="' + esc(attrs[k]) + '"'; }).join("");
+    return '<button class="act ' + (cls || "") + '"' + a + ">" + label + "</button>";
+  }
+
+  function card(title, badge, badgeCls, lines, buttons) {
+    return '<div class="ccard"><div class="ctop"><b>' + esc(title) + "</b>" +
+      (badge ? '<span class="badge ' + (badgeCls || "") + '">' + esc(badge) + "</span>" : "") + "</div>" +
+      lines.filter(Boolean).map(function (l) { return '<p class="cline">' + l + "</p>"; }).join("") +
+      (buttons.length ? '<div class="cbtns">' + buttons.join("") + "</div>" : "") + "</div>";
+  }
+
+  function orders(d) {
+    var h = [];
+    d.checks.forEach(function (x) {
+      h.push(card(x.name || ("Клиент " + x.cid), "проверить адрес", "amber",
+        [esc(x.address), '<span class="muted">' + PF[x.pf] + " · ждёт с " + esc(x.since) + "</span>"],
+        [btn("✅ Адрес верный", { a: "addr_ok", pf: x.pf, cid: x.cid }, "go"), btn("❌ Нет в Росреестре", { a: "addr_none", pf: x.pf, cid: x.cid }),
+         btn("💬", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, "sq")]));
+    });
+    d.clients_waiting.forEach(function (x) {
+      h.push(card(x.name || ("Клиент " + x.cid), "ждёт ответа", "amber",
+        [x.question ? "«" + esc(x.question) + "»" : "", '<span class="muted">' + PF[x.pf] + " · с " + esc(x.wait_since) + "</span>"],
+        [btn("💬 Ответить", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, "go")]));
+    });
+    d.takes.forEach(function (x) {
+      h.push(card(x.name + (x.cad ? " " + x.cad : ""), x.sending ? "отправляется" : "выписка забрана", "teal",
+        [esc(x.address || ""), x.order ? "Заказ №" + esc(x.order) + ": " + esc(x.order_address) : "Заказ не найден — отнесите к заказу в чате с ботом",
+         '<span class="muted">' + esc(x.when) + "</span>"],
+        x.order ? [btn("📨 Отправить заказчику", { a: "deliver", tid: x.tid }, "go"), btn("✏️ Текст", { a: "deliver_text", tid: x.tid })] : []));
+    });
+    d.paid.forEach(function (o) {
+      var sent = Object.keys(o.dina || {});
+      var b = [];
+      if (!o.take) {
+        if (!sent.length) b.push(btn("📤 Дине · MAX", { a: "dina_send", oid: o.oid }, "go"));
+        b.push(btn("✏️ Поправить", { a: "dina_edit", oid: o.oid }));
+      }
+      if (o.uid) b.push(btn("💬", { a: "conv", pf: o.pf, cid: o.uid, name: o.name }, "sq"));
+      h.push(card(o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), "оплачен", "green",
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created),
+         sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено"],
+        b));
+    });
+    if (!h.length) h.push('<p class="muted">Ничего не ждёт.</p>');
+    h.push('<h2 class="sub">Все заказы за две недели</h2>');
+    var rest = d.orders.filter(function (o) { return !o.paid; });
+    if (!rest.length) h.push('<p class="muted">Других заказов нет.</p>');
+    rest.forEach(function (o) {
+      var cls = o.status === "delivered" ? "green" : o.status === "awaiting_payment" ? "grey" : "red";
+      h.push(card(o.name || "Клиент", o.status_text, cls,
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created)],
+        o.uid ? [btn("💬 Переписка", { a: "conv", pf: o.pf, cid: o.uid, name: o.name })] : []));
+    });
+    return h.join("");
+  }
+
+  function week(w) {
+    var t = w.total;
+    var h = ['<div class="tiles">',
+      tile(t.orders, "заказов"), tile(t.paid, "оплачено"), tile(t.money + " ₽", "выручка"), tile(t.clients, "новых разговоров"),
+      "</div>", '<table class="wk"><tr><th>День</th><th>Заказы</th><th>Оплачено</th><th>₽</th><th>Разговоры</th></tr>'];
+    w.days.forEach(function (x) {
+      h.push("<tr><td>" + esc(x.wd + " " + x.day) + "</td><td>" + x.orders + "</td><td>" + x.paid + "</td><td>" + x.money + "</td><td>" + x.clients + "</td></tr>");
+    });
+    h.push("</table>");
+    return h.join("");
+  }
+  function tile(v, l) { return '<div class="tile"><b>' + esc(v) + "</b><span>" + esc(l) + "</span></div>"; }
+
+  function clients(list) {
+    if (!list.length) return '<p class="muted">За неделю никто не писал.</p>';
+    return list.map(function (x) {
+      return card(x.name || ("Клиент " + x.cid), x.waiting ? "ждёт ответа" : PF[x.pf], x.waiting ? "amber" : "grey",
+        [x.last_in ? "«" + esc(x.last_in) + "»" : '<span class="muted">только кнопки</span>',
+         '<span class="muted">' + PF[x.pf] + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
+        [btn(x.waiting ? "💬 Ответить" : "💬 Переписка", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, x.waiting ? "go" : "")]);
+    }).join("");
+  }
+
+  // ── переписка и ответ ──
+  var ICON = { "in": "👤", btn: "🔘", out: "🤖", admin: "🧑", start: "🚪", step: "•" };
+  function openConv(pf, cid, name) {
+    st.conv = { pf: pf, cid: +cid };
+    $("conv-name").textContent = name || ("Клиент " + cid);
+    $("conv-pf").textContent = PF[pf];
+    $("conv-list").innerHTML = '<p class="muted">Загружаю…</p>';
+    $("conv-text").value = "";
+    E.show("conv");
+    E.api("cab/conv", { pf: pf, cid: +cid }).then(function (d) {
+      var s = d.steps || [];
+      $("conv-list").innerHTML = s.length ? s.slice(-60).map(function (x) {
+        return '<div class="msg ' + esc(x.kind) + '"><span class="mt">' + (ICON[x.kind] || "•") + " " + esc(x.t) + "</span>" + esc(x.text) + "</div>";
+      }).join("") : '<p class="muted">Переписки за две недели нет.</p>';
+      var l = $("conv-list"); window.scrollTo(0, document.body.scrollHeight);
+    }).catch(function () {});
+  }
+
+  function sendReply() {
+    var text = $("conv-text").value.trim();
+    if (!text || !st.conv) { E.toast("Напишите ответ."); return; }
+    ask("Отправить клиенту от бота?\n\n«" + text + "»", function () {
+      act({ act: "reply", pf: st.conv.pf, cid: st.conv.cid, text: text }, function (ok) {
+        if (ok) { $("conv-text").value = ""; openConv(st.conv.pf, st.conv.cid, $("conv-name").textContent); }
+      });
+    });
+  }
+
+  // ── действия ──
+  function act(body, then) {
+    if (st.busy) { E.toast("Подождите — бот ещё отвечает на прошлое нажатие."); return; }
+    st.busy = true;
+    E.toast("⏳ Выполняю…", 60000);
+    E.api("cab/act", body).then(function (d) {
+      st.busy = false;
+      E.toast(d.text || (d.status === "ok" ? "Готово" : "Не получилось"), 6000);
+      if (then) then(d.status === "ok");
+      if (st.mode === "cab") load();
+    }).catch(function () { st.busy = false; E.toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  var ASK = {
+    addr_ok: "Клиенту уйдёт «Адрес верный?» с оплатой. Отправить?",
+    addr_none: "Клиенту уйдёт стандартный ответ «Нет в Росреестре» — выписку не получить. Отправить?",
+    dina_send: "Отправить заказ Дине в MAX с аккаунта Сергея?",
+    deliver: "Отправить выписку заказчику? Заказ станет «выдан».",
+    take: "Забрать у Дины последний архив из её чата в MAX? До пары минут."
+  };
+
+  function onCard(t) {
+    var a = t.getAttribute("data-a"), pf = t.getAttribute("data-pf"), cid = t.getAttribute("data-cid");
+    var oid = t.getAttribute("data-oid"), tid = t.getAttribute("data-tid");
+    if (a === "conv") { openConv(pf, cid, t.getAttribute("data-name")); return; }
+    var body = { act: a, pf: pf, cid: cid ? +cid : null, oid: oid, tid: tid };
+    if (ASK[a]) ask(ASK[a], function () { act(body); }); else act(body);
+  }
+
+  function upload(file) {
+    if (!file) return;
+    var fd = new FormData(); fd.append("file", file, file.name);
+    E.toast("⏳ Загружаю и разбираю выписку…", 120000);
+    fetch(E.API + "cab/upload", { method: "POST", headers: E.headers(), body: fd }).then(function (r) { return r.json(); })
+      .then(function (d) { E.toast(d.text || "Готово", 8000); load(); })
+      .catch(function () { E.toast("Не загрузилось. Перешлите выписку боту в чат."); });
+    $("cab-file").value = "";
+  }
+
+  function notes() {
+    $("msgs-list").innerHTML = '<p class="muted">Загружаю…</p>';
+    E.api("cab/notes", {}).then(function (d) {
+      var n = d.notes || [];
+      $("msgs-list").innerHTML = n.length ? n.map(function (x) {
+        return '<div class="ccard"><div class="ctop"><b>' + esc(x.what) + '</b><span class="muted">' + esc(x.t) + "</span></div>" +
+          '<p class="cline pre">' + esc(x.result) + "</p></div>";
+      }).join("") : '<p class="muted">Пока пусто: здесь появятся ответы бота на нажатия в кабинете.</p>';
+    }).catch(function () {});
+  }
+
+  function openBot() {
+    try { if (E.TG && E.W && E.W.openTelegramLink) { E.W.openTelegramLink(BOT); return; } } catch (e) {}
+    try { if (E.W && E.W.openMaxLink) { E.W.openMaxLink(BOT); return; } } catch (e) {}
+    E.openLink(BOT);
+  }
+
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest("button");
+    if (!t) return;
+    var v;
+    if ((v = t.getAttribute("data-adm"))) { mode(v); return; }
+    if ((v = t.getAttribute("data-tab"))) { st.tab = v; if (st.data) draw(); return; }
+    if ((v = t.getAttribute("data-cab"))) {
+      if (v === "refresh") { load(); E.toast("Обновил"); }
+      if (v === "take") ask(ASK.take, function () { act({ act: "dina_take" }); });
+      if (v === "upload") $("cab-file").click();
+      return;
+    }
+    if (t.getAttribute("data-a")) { onCard(t); return; }
+  });
+  $("cab-file").onchange = function () { upload(this.files && this.files[0]); };
+  $("conv-send").onclick = sendReply;
+  $("msgs-chat").onclick = openBot;
+  window.__egrnCab = { st: st, mode: mode, load: load, openConv: openConv };  // для проверки
+})();

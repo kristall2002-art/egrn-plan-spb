@@ -1,0 +1,61 @@
+/* Кабинет админа (cab.js): переключатель как у кабинета Ольги, «Ждут вас», вкладки, карточки с действиями */
+.adm { position: sticky; top: 0; z-index: 5; background: #fff; padding: 8px 0 6px; margin: 0 -16px; padding-left: 16px; padding-right: 16px; }
+.adm-sw { display: flex; background: #2f3a48; border-radius: 18px; padding: 5px; gap: 4px; }
+.adm-sw button { flex: 1; border: 0; background: none; color: #dfe5ec; font: inherit; font-size: 14px; font-weight: 500;
+  padding: 9px 4px; border-radius: 14px; line-height: 1.15; }
+.adm-sw button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.cab-h { font-size: 24px; margin: 12px 0 10px; }
+.cab-top { display: flex; gap: 8px; margin-bottom: 10px; }
+.tool { flex: 1; border: 1.3px solid var(--teal-m); background: #fff; color: var(--teal-d); border-radius: 12px; padding: 9px 8px;
+  font: inherit; font-size: 13.5px; font-weight: 600; }
+.tool.sq { flex: 0 0 44px; padding: 9px 0; }
+.tool.wide { width: 100%; margin: 6px 0 12px; }
+.tabs { display: flex; background: #eef2f6; border-radius: 16px; padding: 4px; gap: 4px; margin-bottom: 12px; }
+.tabs button { flex: 1; border: 0; background: none; font: inherit; font-size: 15px; color: var(--grey); padding: 10px 4px;
+  border-radius: 13px; font-weight: 500; }
+.tabs button.on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.cnt { display: inline-block; min-width: 20px; height: 20px; line-height: 20px; border-radius: 10px; background: #c9952c; color: #fff;
+  font-size: 12px; text-align: center; margin-left: 4px; padding: 0 5px; }
+.wait { background: var(--amber-l); border: 1px solid var(--amber-b); color: #6b4a07; border-radius: 16px; padding: 12px 14px;
+  font-size: 15px; margin-bottom: 12px; line-height: 1.4; }
+.wait.ok { background: var(--green-l); border-color: #bfe6cf; color: #1d6b43; }
+.ccard { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 14px; margin-bottom: 12px;
+  box-shadow: 0 2px 8px rgba(20,30,40,.05); }
+.ctop { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ctop b { font-size: 17px; }
+.badge { flex: 0 0 auto; font-size: 12.5px; font-weight: 600; padding: 4px 9px; border-radius: 9px; background: #e8f0f8; color: #3b5674; }
+.badge.amber { background: var(--amber-l); color: #9a6a12; border: 1px solid var(--amber-b); }
+.badge.green { background: var(--green-l); color: var(--green); }
+.badge.teal { background: var(--teal-l); color: var(--teal-d); }
+.badge.red { background: var(--red-l); color: var(--red); }
+.badge.grey { background: #f0f2f4; color: var(--grey); }
+.cline { margin: 7px 0 0; font-size: 14.5px; color: #4b5560; line-height: 1.4; overflow-wrap: anywhere; }
+.cline.pre { white-space: pre-line; }
+.cbtns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.act { flex: 1 1 auto; border: 0; background: #e8eef5; color: #2b4867; border-radius: 13px; padding: 12px 10px; font: inherit;
+  font-size: 14.5px; font-weight: 600; }
+.act.go { background: #2b8a57; color: #fff; flex: 2 1 auto; }
+.act.sq { flex: 0 0 52px; }
+h2.sub { font-size: 16px; margin: 18px 0 10px; color: var(--grey); }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.tile { background: #f6f8fa; border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+.tile b { display: block; font-size: 22px; }
+.tile span { color: var(--grey); font-size: 13px; }
+table.wk { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.wk th { color: var(--grey); font-weight: 500; text-align: left; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+table.wk td { padding: 8px 4px; border-bottom: 1px solid #f0f2f4; }
+.conv-head { display: flex; gap: 8px; align-items: center; margin: 10px 0; font-size: 18px; }
+.conv .msg { border-radius: 14px; padding: 9px 11px; margin: 6px 0; font-size: 14px; line-height: 1.38; background: #f4f6f8;
+  overflow-wrap: anywhere; }
+.conv .msg.in { background: #e9f6f4; margin-right: 18px; }
+.conv .msg.out { background: #f4f6f8; margin-left: 18px; color: #4b5560; }
+.conv .msg.btn { background: #fff; border: 1px dashed var(--line); color: var(--grey); }
+.conv .msg.admin { background: #fff8e6; border: 1px solid var(--amber-b); margin-left: 18px; }
+.conv .mt { display: block; font-size: 11.5px; color: var(--grey); margin-bottom: 2px; }
+#conv-text { border-width: 1.5px; margin-bottom: 8px; }
+.sheet { position: fixed; inset: 0; background: rgba(10,20,30,.45); display: flex; align-items: flex-end; z-index: 20; }
+.sheet.hidden { display: none; }
+.sheet-box { background: #fff; width: 100%; border-radius: 20px 20px 0 0; padding: 18px 16px 22px; }
+.sheet-box p { white-space: pre-line; font-size: 15.5px; margin: 0 0 14px; overflow-wrap: anywhere; }
+.sheet-box .row2 { display: flex; gap: 10px; }
+.sheet-box .row2 button { flex: 1; }

@@ -56,7 +56,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     $("s-" + name).classList.remove("hidden");
     window.scrollTo(0, 0);
-    if (W && W.BackButton) { try { name === "home" || name === "auth" ? W.BackButton.hide() : W.BackButton.show(); } catch (e) {} }
+    if (W && W.BackButton) { try { ["home", "auth", "cab", "msgs"].indexOf(name) >= 0 ? W.BackButton.hide() : W.BackButton.show(); } catch (e) {} }
   }
 
   function back() {
@@ -113,6 +113,7 @@
         b.classList.remove("hidden");
         $("open-order").onclick = function () { openOrder(d.order); };
       } else b.classList.add("hidden");
+      if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
   }
 
@@ -324,5 +325,10 @@
   drawSteps(); drawKinds(); drawAddress();
   show("home", true);
   hello(false);
-  window.__egrn = { st: st, show: show };  // для проверки
+  function headers() {
+    return TG ? { "X-Tg-Init-Data": INIT, "X-Preview": PREVIEW, "X-Platform": "tg" } : { "X-Max-Init-Data": INIT, "X-Preview": PREVIEW };
+  }
+  // для проверки и для кабинета админа (cab.js)
+  window.__egrn = { st: st, show: show, api: api, toast: toast, openLink: openLink, esc: esc, W: W, TG: TG, API: API,
+                    headers: headers, stopPoll: stopPoll };
 })();
