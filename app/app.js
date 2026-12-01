@@ -1,8 +1,14 @@
-// Мини-приложение «Выписки ЕГРН» в MAX. Логика заказа — на сервере (/api/*), здесь только экраны.
+// Мини-приложение «Выписки ЕГРН» в MAX и Telegram. Логика заказа — на сервере (/api/*), здесь только экраны.
 (function () {
   "use strict";
-  var W = window.WebApp || null;
+  var TGW = (window.Telegram && window.Telegram.WebApp) || null;
+  var TG = !!(TGW && TGW.initData) || /[?&]p=tg(&|$)/.test(location.search);
+  var W = TG ? TGW : (window.WebApp || null);
   var INIT = (W && W.initData) || "";
+  if (TG && !INIT) {  // скрипт Telegram не загрузился — данные входа есть и в адресе
+    var mh = location.hash.match(/[#&]tgWebAppData=([^&]*)/);
+    if (mh) INIT = decodeURIComponent(mh[1]);
+  }
   var PREVIEW = INIT ? "" : (new URLSearchParams(location.search).get("preview") || "");
   var KINDS = [
     ["flat", "🏠", "Квартира", "квартиры", "Санкт-Петербург, ул. Ленина, д. 20, кв. 15"],
@@ -25,7 +31,8 @@
 
   function api(path, body) {
     return fetch(API + path, {
-      method: "POST", headers: { "Content-Type": "application/json", "X-Max-Init-Data": INIT, "X-Preview": PREVIEW },
+      method: "POST", headers: TG ? { "Content-Type": "application/json", "X-Tg-Init-Data": INIT, "X-Preview": PREVIEW, "X-Platform": "tg" }
+                                  : { "Content-Type": "application/json", "X-Max-Init-Data": INIT, "X-Preview": PREVIEW },
       body: JSON.stringify(body || {})
     }).then(function (r) {
       return r.json().catch(function () { return { status: "error" }; }).then(function (d) {
@@ -179,11 +186,23 @@
     if (v === "email") $("email").focus();
   }
 
+  // Telegram: открыл приложение из профиля бота, не нажав «Старт», — бот не может писать ему; просим разрешение
+  function askWrite(then, err) {
+    if (W && W.requestWriteAccess) {
+      try { W.requestWriteAccess(function (ok) { if (ok) then(); else err(); }); return; } catch (e) {}
+    }
+    err();
+  }
+
   function makeOrder() {
     $("order").disabled = true;
     api("order", { job: st.job, delivery: st.delivery, email: $("email").value.trim() }).then(function (d) {
       $("order").disabled = false;
       var err = $("confirm-err");
+      if (d.status === "write") {
+        askWrite(makeOrder, function () { err.textContent = d.text; err.classList.remove("hidden"); });
+        return;
+      }
       if (d.status === "pay") { st.payUrl = d.url; openOrder(d.order); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
       if (d.status === "busy") return;
@@ -272,6 +291,7 @@
 
   function guide(key) {
     api("guide", { key: key }).then(function (d) {
+      if (d.status === "write") { askWrite(function () { guide(key); }, function () { toast("Разрешите боту писать вам — инструкция придёт в чат с ним."); }); return; }
       toast(d.status === "sent" ? "Инструкция отправлена в чат с ботом." : "Не получилось отправить. Попробуйте ещё раз.");
     }).catch(function () {});
   }
@@ -296,6 +316,11 @@
   $("copy").onclick = copyAddr;
   if (W && W.BackButton) { try { W.BackButton.onClick(back); } catch (e) {} }
 
+  if (TG) {  // названия платформы в текстах; Telegram — развернуть на весь экран
+    Array.prototype.forEach.call(document.querySelectorAll(".pf-name"), function (el) { el.textContent = "Telegram"; });
+    $("auth-text").textContent = "Приложение работает внутри Telegram: откройте бота @egrn_plan_spb_bot и нажмите «Открыть».";
+    try { W && W.ready && W.ready(); W && W.expand && W.expand(); } catch (e) {}
+  }
   drawSteps(); drawKinds(); drawAddress();
   show("home", true);
   hello(false);

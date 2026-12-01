@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Выписки ЕГРН</title>
-<script src="https://st.max.ru/js/max-web-app.js"></script>
-<link rel="stylesheet" href="app.css?v=3">
+<script>
+// Telegram открывает с ?p=tg (адрес в BotFather) и данными входа в #tgWebAppData; иначе — MAX
+if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash))
+  document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
+</script>
+<link rel="stylesheet" href="app.css?v=4">
 </head>
 <body>
 <main id="app">
-<div id="preview-note" class="preview hidden">Просмотр до подключения в MAX: заказ не создаётся, оплата выключена, в чат ничего не уходит.</div>
+<div id="preview-note" class="preview hidden">Просмотр до подключения в <span class="pf-name">MAX</span>: заказ не создаётся, оплата выключена, в чат ничего не уходит.</div>
 
 <!-- 1. Объект и цена -->
 <section id="s-home" class="screen">
@@ -64,7 +69,7 @@
   <div class="steps" data-active="1"></div>
   <div id="result" class="result"></div>
   <h2>Куда прислать выписку</h2>
-  <label class="radio on" data-delivery="max"><i></i><span><b>В чат с ботом в MAX</b><small>придёт сюда, в этот чат</small></span></label>
+  <label class="radio on" data-delivery="max"><i></i><span><b>В чат с ботом в <span class="pf-name">MAX</span></b><small>придёт сюда, в этот чат</small></span></label>
   <label class="radio" data-delivery="email"><i></i><span><b>На Email</b><small>PDF на почту</small></span></label>
   <input id="email" class="hidden" type="email" inputmode="email" placeholder="Ваша почта" autocomplete="email">
   <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/offerta.html">договор-оферту</a>.
@@ -126,17 +131,17 @@
   <div class="bottom"><button class="ghost" data-go="address">Ввести другой адрес</button></div>
 </section>
 
-<!-- Открыто не из MAX -->
+<!-- Открыто не из бота -->
 <section id="s-auth" class="screen hidden">
   <div class="center">
     <div class="big">📱</div>
     <h2>Откройте приложение из бота</h2>
-    <p class="muted">Приложение работает внутри MAX: откройте чат «Заказ выписки ЕГРН БОТ» и нажмите «Открыть».</p>
+    <p class="muted" id="auth-text">Приложение работает внутри MAX: откройте чат «Заказ выписки ЕГРН БОТ» и нажмите «Открыть».</p>
   </div>
 </section>
 
 </main>
 <div id="toast" class="toast hidden"></div>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>
