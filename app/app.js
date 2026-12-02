@@ -19,8 +19,9 @@
     ["other", "📦", "Другой объект", "объекта", "Санкт-Петербург, ул. Ленина, д. 20, гараж 5"]
   ];
   var CAD_EXAMPLE = "78:00:0000000:0000";
-  // API — на нашем сервере; страница — на GitHub Pages (адрес в кабинете MAX) или на самом сервере
-  var API = (/github\.io$/.test(location.hostname) ? "https://egrn-app.152-53-60-176.nip.io" : "") + "/api/";
+  // API — служба на нашем сервере. Адрес сервера из России не открывается (проверка «Пн» 02.12.2026), поэтому
+  // страница с GitHub Pages ходит через посредника на reg.ru (~/egrn-plan-bot/miniapp/regru-proxy), он — на сервер по IPv6
+  var API = /github\.io$/.test(location.hostname) ? "https://rinazolotareva.ru/egrn-app/" : "/api/";
   var STEPS = ["Объект", "Адрес", "Оплата", "Выписка"];
   var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
              history: [], poll: null, payUrl: null };

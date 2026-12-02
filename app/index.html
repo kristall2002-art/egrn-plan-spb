@@ -5,9 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Выписки ЕГРН</title>
 <script>
-// Telegram открывает с ?p=tg (адрес в BotFather) и данными входа в #tgWebAppData; иначе — MAX
+// Telegram открывает с ?p=tg (адрес в BotFather) и данными входа в #tgWebAppData; иначе — MAX.
+// В Telegram — своя копия скрипта Telegram: telegram.org из России открывается не всегда (02.12.2026); в MAX — только мост MAX.
 if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash))
-  document.write('<script src="https://telegram.org/js/telegram-web-app.js"><\/script>');
+  document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
 <link rel="stylesheet" href="app.css?v=7">
@@ -183,7 +184,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 <script src="cab.js?v=2"></script>
 </body>
 </html>
