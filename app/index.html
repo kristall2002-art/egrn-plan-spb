@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=7">
+<link rel="stylesheet" href="app.css?v=8">
 <link rel="stylesheet" href="cab.css?v=1">
 </head>
 <body>
@@ -139,6 +139,21 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="bottom"><button class="ghost" data-go="address">Ввести другой адрес</button></div>
 </section>
 
+<!-- 8. Инструкция Госуслуг — прямо здесь: шаги и PDF (09.12.2026) -->
+<section id="s-guide" class="screen hidden">
+  <h2 id="g-title"></h2>
+  <p id="g-lead" class="muted"></p>
+  <ol id="g-steps" class="gsteps"></ol>
+  <p id="g-note" class="hint"></p>
+  <p id="g-chat" class="hint hidden"></p>
+  <button class="link" id="g-other"></button>
+  <div class="spacer"></div>
+  <div class="bottom">
+    <button class="main" id="g-pdf">📥 Открыть инструкцию со снимками экрана (PDF)</button>
+    <p class="note">Файл откроется в браузере телефона — его можно сохранить.</p>
+  </div>
+</section>
+
 <!-- Кабинет админа -->
 <section id="s-cab" class="screen hidden">
   <h1 class="cab-h">Кабинет</h1>
@@ -189,7 +204,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 <script src="cab.js?v=2"></script>
 </body>
 </html>

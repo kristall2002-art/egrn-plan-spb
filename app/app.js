@@ -23,8 +23,36 @@
   // страница с GitHub Pages ходит через посредника на reg.ru (~/egrn-plan-bot/miniapp/regru-proxy), он — на сервер по IPv6
   var API = /github\.io$/.test(location.hostname) ? "https://rinazolotareva.ru/egrn-app/" : "/api/";
   var STEPS = ["Объект", "Адрес", "Оплата", "Выписка"];
+  // Инструкции Госуслуг — прямо в приложении: шаги на экране и PDF со снимками с нашего сайта; в чат — только копия,
+  // если он открыт (Сергей через Проектирование 09.12.2026: из закрытого чата инструкция не доходила, клиентка Ирина).
+  // Шаги — по тем же PDF (~/egrn-plan-bot/guides_gosuslugi), файлы на сайте — instrukcii/.
+  var PDF_BASE = "https://kristall2002-art.github.io/egrn-plan-spb/instrukcii/";
+  var GUIDES = {
+    simple: {
+      title: "Простая выписка на свою квартиру — бесплатно",
+      lead: "Собственнику — бесплатно, на Госуслугах, приходит за минуту. Нужна подтверждённая учётная запись Госуслуг. Плана квартиры в этой выписке нет.",
+      steps: ["Откройте Госуслуги — в приложении или на сайте — и начните чат с роботом Максом. Напишите: «Заказать выписку ЕГРН». Робот спросит, что нужно, — нажмите «Онлайн-выписка об объекте недвижимости».",
+        "Робот покажет ваши объекты карточками. Найдите свою квартиру — можно вписать адрес или кадастровый номер — и нажмите «Выбрать».",
+        "Робот ответит, что выписка придёт в личный кабинет за минуту. Нажмите «К заявлению».",
+        "Пролистайте заявление до блока «Документы» и нажмите на файл «Онлайн-выписка». Там же есть «Отправить на эл. почту».",
+        "Откроется PDF с подписями Росреестра и Минцифры. Сохраните его кнопкой «скачать» или отправьте кнопкой «поделиться»."],
+      note: "Квартиры нет в списке? Объекты видны, только если ФИО, паспорт и СНИЛС на Госуслугах совпадают с записью в ЕГРН. Обновите данные в профиле Госуслуг или подайте в МФЦ бесплатное заявление о внесении в ЕГРН паспорта и СНИЛС.",
+      pdf: "instrukciya_prostaya_vypiska_gosuslugi.pdf"
+    },
+    ext: {
+      title: "Расширенная выписка с планом своей квартиры",
+      lead: "Плата Росреестру — 580 ₽ на Госуслугах, готовится до 3 рабочих дней после оплаты. В выписке — план квартиры на этаже, если он внесён в реестр.",
+      steps: ["В чате с роботом Максом на Госуслугах напишите «Заказать выписку ЕГРН» и нажмите «Онлайн-выписка об объекте недвижимости». Робот ответит, что в ней не будет планов, — нажмите в его ответе ссылку «подайте другое заявление».",
+        "Откроется услуга «Предоставление сведений из ЕГРН». Нажмите «Понятно, перейти к услуге», затем «Начать» и выберите «Запросить сведения из ЕГРН».",
+        "На вопрос «Вы знаете точное название документа?» нажмите «Да» и выберите «Выписка из ЕГРН об объекте недвижимости» — самая полная, с планом квартиры.",
+        "Нажмите по очереди «Правообладателем», «Продолжить», «Перейти к заявлению». Проверьте свои данные, нажмите «Верно», выберите квартиру и нажмите «Отправить запрос».",
+        "Счёт придёт в раздел «Платежи» — оплатите его в течение 14 дней. Выписка придёт в раздел «Заявления» архивом с файлом подписи .sig: храните файлы вместе и не переименовывайте."],
+      note: "",
+      pdf: "instrukciya_rasshirennaya_vypiska_gosuslugi.pdf"
+    }
+  };
   var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
-             history: [], poll: null, payUrl: null };
+             history: [], poll: null, payUrl: null, payOid: null, payAt: 0, guide: "simple" };
 
   function $(id) { return document.getElementById(id); }
   function kindOf(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i]; return KINDS[0]; }
@@ -212,7 +240,7 @@
         askWrite(makeOrder, function () { err.textContent = d.text; err.classList.remove("hidden"); });
         return;
       }
-      if (d.status === "pay") { st.payUrl = d.url; openOrder(d.order); return; }
+      if (d.status === "pay") { st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); openOrder(d.order); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
       if (d.status === "busy") return;
       err.textContent = d.text || "Не получилось. Попробуйте ещё раз."; err.classList.remove("hidden");
@@ -282,12 +310,13 @@
       head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>" +
         filesBox(o) + objectBox(o);
     } else {
-      head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» в чате с ботом — он сделает новую ссылку на этот же заказ.</small></div>';
+      head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» ниже — сделаем новую ссылку на этот же заказ.</small></div>';
+      steps[1][0] = "Оплата — новая ссылка по кнопке ниже";
     }
     box.innerHTML = head + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>";
-    bottom.classList.toggle("hidden", s !== "awaiting_payment");
+    bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl]"), function (b) {
       b.onclick = function () {
@@ -324,10 +353,19 @@
 
   function pay() {
     var go = function (url) { api("press", { what: "pay" }).catch(function () {}); openLink(url); };
-    if (st.payUrl) { go(st.payUrl); return; }
-    // ссылка есть в чате с ботом; из приложения — та же, если заказ ещё свежий
-    api("order", { job: st.job }).then(function (d) { if (d.url) { st.payUrl = d.url; go(d.url); } else toast("Нажмите «Оплатить» в чате с ботом."); })
-      .catch(function () { toast("Нажмите «Оплатить» в чате с ботом."); });
+    var o = st.order;
+    if (st.payUrl && o && st.payOid === o.oid && o.status === "awaiting_payment" && Date.now() - st.payAt < 40 * 60000) { go(st.payUrl); return; }
+    if (!o || !o.oid) { toast("Введите адрес ещё раз — сделаем заказ."); return; }
+    // ссылки под рукой нет или истекла — та же или новая на этот же заказ, прямо здесь (раньше — «нажмите в чате с ботом»)
+    $("pay").disabled = true;
+    api("repay", { oid: o.oid }).then(function (d) {
+      $("pay").disabled = false;
+      if (d.order) { st.order = d.order; drawOrder(d.order); pollOrder(); }
+      if (d.status === "pay" && d.url) { st.payUrl = d.url; st.payOid = o.oid; st.payAt = Date.now(); go(d.url); return; }
+      if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
+      if (d.status === "busy" || (d.status === "ok" && d.paid)) return;
+      if (d.status !== "ok") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
+    }).catch(function (e) { $("pay").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
   }
 
   function copyAddr() {
@@ -344,10 +382,25 @@
   }
 
   function guide(key) {
-    api("guide", { key: key }).then(function (d) {
-      if (d.status === "write") { askWrite(function () { guide(key); }, function () { toast("Разрешите боту писать вам — инструкция придёт в чат с ним."); }); return; }
-      toast(d.status === "sent" ? "Инструкция отправлена в чат с ботом." : "Не получилось отправить. Попробуйте ещё раз.");
+    var g = GUIDES[key];
+    if (!g) return;
+    st.guide = key;
+    $("g-title").textContent = g.title;
+    $("g-lead").textContent = g.lead;
+    $("g-steps").innerHTML = g.steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
+    $("g-note").textContent = g.note;
+    $("g-note").classList.toggle("hidden", !g.note);
+    $("g-chat").classList.add("hidden");
+    $("g-other").textContent = key === "simple" ? "📘 Нужен план квартиры? Расширенная выписка" : "📘 Простая выписка — бесплатно, без плана";
+    show("guide");
+    api("guide", { key: key }).then(function (d) {  // копия в чат с ботом — только если чат открыт
+      if (d.status === "sent" && st.guide === key) { $("g-chat").textContent = "💬 Копию инструкции прислали и в чат с ботом."; $("g-chat").classList.remove("hidden"); }
     }).catch(function () {});
+  }
+  function guidePdf() {
+    var g = GUIDES[st.guide];
+    api("press", { what: "pdf_" + st.guide }).catch(function () {});
+    openLink(PDF_BASE + g.pdf);
   }
 
   // ── события ──
@@ -367,6 +420,8 @@
   $("order").onclick = makeOrder;
   $("fix").onclick = function () { api("press", { what: "fix" }).catch(function () {}); st.asked = 0; show("address"); };
   $("pay").onclick = pay;
+  $("g-pdf").onclick = guidePdf;
+  $("g-other").onclick = function () { guide(st.guide === "simple" ? "ext" : "simple"); };
   $("copy").onclick = copyAddr;
   if (W && W.BackButton) { try { W.BackButton.onClick(back); } catch (e) {} }
 

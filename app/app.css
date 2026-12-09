@@ -143,3 +143,9 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
   .gcap { margin: 8px 0 5px; }
   #s-home button.main { padding: 11px; }
 }
+
+/* Инструкция Госуслуг на экране (09.12.2026) */
+.gsteps { margin: 10px 0 4px; padding: 0 0 0 22px; }
+.gsteps li { font-size: 14px; line-height: 1.45; color: var(--ink); margin: 0 0 10px; padding-left: 2px; }
+.gsteps li::marker { color: var(--teal); font-weight: 700; }
+#g-other { margin: 8px 0 4px; text-align: left; }
