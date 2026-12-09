@@ -111,11 +111,13 @@
       if (d.order) {
         st.order = d.order;
         var s = { awaiting_payment: "ждёт оплату", paid: "оплачен, выписка в работе", delivered: "выписка отправлена" }[d.order.status] || "";
-        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + (d.order.chat_gone ? '<br>⚠️ ' + esc(GONE_SHORT) : "") +
+        var ready = (d.order.files || []).length > 0;
+        if (ready) s = "выписка готова, скачайте её здесь";
+        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + (d.order.chat_gone && !ready ? '<br>⚠️ ' + esc(GONE_SHORT) : "") +
           '<br><button class="link" id="open-order">Открыть заказ</button>';
         b.classList.remove("hidden");
         $("open-order").onclick = function () { openOrder(d.order); };
-        if (d.order.chat_gone && d.order.status === "paid") openOrder(d.order);  // чат закрыт — сразу экран заказа
+        if ((d.order.chat_gone || ready) && d.order.status === "paid") openOrder(d.order);  // чат закрыт или выписка готова — сразу экран заказа
       } else b.classList.add("hidden");
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
@@ -242,6 +244,13 @@
       "туда придёт выписка. Потом можно вернуться сюда.</small>" +
       '<button class="main" id="open-chat" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
   }
+  function filesBox(o) {  // выписка готова — скачать прямо здесь (09.12.2026)
+    var f = o.files || [];
+    if (!f.length) return "";
+    return '<div class="result ok"><b class="t">📥 Выписка готова — скачайте её здесь</b>' + f.map(function (x, i) {
+      return '<button class="main dl" data-dl="' + i + '" style="margin-top:8px">📥 ' + esc(x.name) + "</button>";
+    }).join("") + "<small>Файл откроется в браузере телефона. Архив — та же выписка с электронной подписью Росреестра.</small></div>";
+  }
   function openChat(url) {
     api("press", { what: "chat" }).catch(function () {});
     try { if (W && W.openMaxLink && !TG) { W.openMaxLink(url); return; } } catch (e) {}
@@ -261,12 +270,15 @@
         '<p class="muted" style="color:#182026;font-weight:600">Способы оплаты на странице ЮKassa</p>' +
         '<div class="methods"><span>SberPay</span><span>СБП</span><span>Банковская карта</span><span>ЮMoney</span></div>';
       steps[1][0] = "Ждём оплату — бот увидит её сам";
+    } else if (s === "paid" && o.files && o.files.length) {  // выписка готова, а в чат не дошла — скачать здесь
+      head = filesBox(o) + objectBox(o);
+      steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
-      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + ".</small></div>" +
+      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.</small></div>" +
         goneBox(o) + objectBox(o);
     } else if (s === "delivered") {
       head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>" +
-        goneBox(o) + objectBox(o);
+        filesBox(o) + objectBox(o);
     } else {
       head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» в чате с ботом — он сделает новую ссылку на этот же заказ.</small></div>';
     }
@@ -275,6 +287,14 @@
     }).join("") + "</ul>";
     bottom.classList.toggle("hidden", s !== "awaiting_payment");
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
+    Array.prototype.forEach.call(box.querySelectorAll("[data-dl]"), function (b) {
+      b.onclick = function () {
+        var x = (o.files || [])[+b.getAttribute("data-dl")];
+        if (!x) return;
+        api("press", { what: "dl" }).catch(function () {});
+        openLink(new URL(x.path, new URL(API, location.href)).href);
+      };
+    });
   }
 
   function pollOrder() {
@@ -284,7 +304,8 @@
       api("status", { oid: st.order.oid }).then(function (d) {
         if (d.order) {
           var changed = d.order.status !== st.order.status || !!d.order.chat_gone !== !!st.order.chat_gone ||
-            JSON.stringify(d.order.object || null) !== JSON.stringify(st.order.object || null);
+            JSON.stringify(d.order.object || null) !== JSON.stringify(st.order.object || null) ||
+            (d.order.files || []).length !== (st.order.files || []).length;
           st.order = d.order;
           if (changed) drawOrder(d.order);
         }
