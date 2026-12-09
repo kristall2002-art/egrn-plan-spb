@@ -188,6 +188,7 @@
       el.classList.toggle("on", el.getAttribute("data-delivery") === v);
     });
     $("email").classList.toggle("hidden", v !== "email");
+    $("backup-box").classList.toggle("hidden", v === "email");  // почта для чека и запасной доставки — по желанию
     if (v === "email") $("email").focus();
   }
 
@@ -201,7 +202,8 @@
 
   function makeOrder() {
     $("order").disabled = true;
-    api("order", { job: st.job, delivery: st.delivery, email: $("email").value.trim() }).then(function (d) {
+    var mail = (st.delivery === "email" ? $("email") : $("backup")).value.trim();
+    api("order", { job: st.job, delivery: st.delivery, email: mail }).then(function (d) {
       $("order").disabled = false;
       var err = $("confirm-err");
       if (d.status === "write") {
