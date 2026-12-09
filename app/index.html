@@ -75,6 +75,11 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <label class="radio on" data-delivery="max"><i></i><span><b>В чат с ботом в <span class="pf-name">MAX</span></b><small>придёт сюда, в этот чат</small></span></label>
   <label class="radio" data-delivery="email"><i></i><span><b>На Email</b><small>PDF на почту</small></span></label>
   <input id="email" class="hidden" type="email" inputmode="email" placeholder="Ваша почта" autocomplete="email">
+  <div id="backup-box">
+    <input id="backup" type="email" inputmode="email" placeholder="Почта для чека — можно не указывать" autocomplete="email">
+    <p class="hint">Пришлём на неё чек, а если чат с ботом будет недоступен — и выписку.</p>
+    <p class="hint">⚠️ Не удаляйте чат с ботом, пока не получите выписку: иначе мы не сможем её прислать.</p>
+  </div>
   <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/offerta.html">договор-оферту</a>.
     Как мы обрабатываем данные — в <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/politika.html">Политике обработки персональных данных</a>.</p>
   <p id="confirm-err" class="err hidden"></p>
@@ -184,7 +189,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 <script src="cab.js?v=2"></script>
 </body>
 </html>
