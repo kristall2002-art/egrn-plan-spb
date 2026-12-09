@@ -111,9 +111,11 @@
       if (d.order) {
         st.order = d.order;
         var s = { awaiting_payment: "ждёт оплату", paid: "оплачен, выписка в работе", delivered: "выписка отправлена" }[d.order.status] || "";
-        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + '<br><button class="link" id="open-order">Открыть заказ</button>';
+        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + (d.order.chat_gone ? '<br>⚠️ ' + esc(GONE_SHORT) : "") +
+          '<br><button class="link" id="open-order">Открыть заказ</button>';
         b.classList.remove("hidden");
         $("open-order").onclick = function () { openOrder(d.order); };
+        if (d.order.chat_gone && d.order.status === "paid") openOrder(d.order);  // чат закрыт — сразу экран заказа
       } else b.classList.add("hidden");
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
@@ -219,14 +221,36 @@
     st.order = o;
     $("pay-title").textContent = "Заказ №" + o.short;
     $("pay-addr").textContent = o.address;
-    $("pay-where").textContent = o.where;
+    $("pay-where").textContent = o.where_plain || o.where;
     drawOrder(o);
     show("pay");
     pollOrder();
   }
 
+  // Чат с ботом клиент удалил — бот ему не пишет; объект из Росреестра — на экране заказа (Сергей через
+  // Проектирование 09.12.2026, клиентка Ирина: «чтобы она в приложении всё видела»)
+  var GONE_SHORT = "Чат с ботом у вас закрыт — бот не может прислать вам выписку.";
+  function objectBox(o) {
+    var x = o.object;
+    if (!x || !x.cad) return "";
+    return '<div class="result ok"><b class="t">🏠 Ваш объект в Росреестре</b><div class="addr">' + esc(x.address) + "</div>" +
+      "<small>Кадастровый номер: " + esc(x.cad) + (x.area ? " · площадь " + esc(x.area) + " м²" : "") + "</small></div>";
+  }
+  function goneBox(o) {
+    if (!o.chat_gone) return "";
+    return '<div class="result wait"><b class="t">⚠️ ' + esc(GONE_SHORT) + "</b><small>Откройте чат с ботом и нажмите «Начать» — " +
+      "туда придёт выписка. Потом можно вернуться сюда.</small>" +
+      '<button class="main" id="open-chat" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
+  }
+  function openChat(url) {
+    api("press", { what: "chat" }).catch(function () {});
+    try { if (W && W.openMaxLink && !TG) { W.openMaxLink(url); return; } } catch (e) {}
+    openLink(url);
+  }
+
   function drawOrder(o) {
     var s = o.status, box = $("pay-state"), bottom = $("pay-bottom");
+    o = Object.assign({}, o, { where: o.where_plain || o.where });
     var steps = [["Адрес принят", "done"],
       ["Оплата", s === "awaiting_payment" ? "cur" : (s === "paid" || s === "delivered") ? "done" : "cur"],
       ["Заказываем выписку в Росреестре", s === "paid" ? "cur" : s === "delivered" ? "done" : ""],
@@ -238,9 +262,11 @@
         '<div class="methods"><span>SberPay</span><span>СБП</span><span>Банковская карта</span><span>ЮMoney</span></div>';
       steps[1][0] = "Ждём оплату — бот увидит её сам";
     } else if (s === "paid") {
-      head = '<div class="result ok"><b class="t">✅ Оплата получена — заказ в работе</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where) + ".</small></div>";
+      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + ".</small></div>" +
+        goneBox(o) + objectBox(o);
     } else if (s === "delivered") {
-      head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>";
+      head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>" +
+        goneBox(o) + objectBox(o);
     } else {
       head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» в чате с ботом — он сделает новую ссылку на этот же заказ.</small></div>';
     }
@@ -248,6 +274,7 @@
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>";
     bottom.classList.toggle("hidden", s !== "awaiting_payment");
+    if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
   }
 
   function pollOrder() {
@@ -256,7 +283,8 @@
     st.poll = setTimeout(function () {
       api("status", { oid: st.order.oid }).then(function (d) {
         if (d.order) {
-          var changed = d.order.status !== st.order.status;
+          var changed = d.order.status !== st.order.status || !!d.order.chat_gone !== !!st.order.chat_gone ||
+            JSON.stringify(d.order.object || null) !== JSON.stringify(st.order.object || null);
           st.order = d.order;
           if (changed) drawOrder(d.order);
         }
