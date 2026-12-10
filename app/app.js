@@ -131,6 +131,9 @@
     if (PREVIEW) $("preview-note").classList.remove("hidden");
     api("hello", { again: !!again }).then(function (d) {
       st.price = d.price || 500;
+      // вид объекта, выбранный в боте, — сразу здесь, если клиент ещё не выбрал сам (KATE 10.12.2026: выбрал в боте
+      // «Дом, здание», а приложение осталось на «Квартире» и искало квартиру)
+      if (!again && d.kind && !st.kindPicked && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
       $("price").textContent = rub(st.price);
       Array.prototype.forEach.call(document.querySelectorAll(".pv"), function (el) { el.textContent = rub(st.price); });
       $("order").textContent = "Заказать — " + rub(st.price);
@@ -408,7 +411,7 @@
     var t = e.target.closest("button, a, label");
     if (!t) return;
     var v;
-    if ((v = t.getAttribute("data-kind"))) { st.kind = v; drawKinds(); return; }
+    if ((v = t.getAttribute("data-kind"))) { st.kind = v; st.kindPicked = true; drawKinds(); return; }
     if ((v = t.getAttribute("data-guide"))) { guide(v); return; }
     if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
