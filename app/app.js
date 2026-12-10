@@ -85,6 +85,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (s) { s.classList.add("hidden"); });
     $("s-" + name).classList.remove("hidden");
     window.scrollTo(0, 0);
+    if (name !== "chat" && st.chatPoll) { clearTimeout(st.chatPoll); st.chatPoll = null; }
     if (W && W.BackButton) { try { ["home", "auth", "cab", "msgs"].indexOf(name) >= 0 ? W.BackButton.hide() : W.BackButton.show(); } catch (e) {} }
   }
 
@@ -93,6 +94,7 @@
     var prev = st.history.pop() || "home";
     if (prev === "checking") prev = "address";
     show(prev, true);
+    if (prev === "pay" && st.order) pollOrder();  // вернулись из переписки к заказу — статус снова следим
   }
 
   function drawSteps() {
@@ -150,6 +152,8 @@
         $("open-order").onclick = function () { openOrder(d.order); };
         if ((d.order.chat_gone || ready) && d.order.status === "paid") openOrder(d.order);  // чат закрыт или выписка готова — сразу экран заказа
       } else b.classList.add("hidden");
+      $("msgs-banner").classList.toggle("hidden", !(d.unseen > 0));  // нам ответили — переписка (заход 2)
+      if (!again && d.start === "chat") chatOpen("");  // «Открыть приложение» из уведомления «Вам ответили»
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
   }
@@ -187,14 +191,91 @@
     }
     if (d.status === "gone") { toast("Проверка устарела — введите адрес ещё раз."); show("address", true); return; }
     if (d.status === "handoff") { handoff(d); return; }
+    if (d.status === "choice") { choiceScreen(d); return; }
     confirmScreen(d);
   }
 
+  // адрес — нам на проверку из приложения, ответ — в переписке здесь (заход 2; раньше — «отправьте адрес боту в чат»)
   function handoff(d) {
     $("handoff-text").textContent = d.text;
-    $("handoff-addr").textContent = d.copy || d.address;
-    st.copy = d.copy || d.address;
     show("handoff");
+  }
+
+  // Выбор объекта прямо здесь: несколько по адресу, дом с участком, другая улица (KATE 10.12.2026)
+  function choiceScreen(d) {
+    $("choice-head").textContent = d.head || "";
+    $("choice-list").innerHTML = (d.options || []).map(function (o) {
+      return '<div class="opt">' + (o.lines || []).map(function (l) { return "<div>" + esc(l) + "</div>"; }).join("") +
+        '<button class="main" data-pick="' + o.n + '">' + esc(o.label) + "</button></div>";
+    }).join("");
+    show("choice");
+  }
+
+  function pick(n, btn) {
+    btn.disabled = true;
+    api("pick", { job: st.job, n: n }).then(function (d) {
+      btn.disabled = false;
+      if (d.status === "found" || d.status === "unverified") { confirmScreen(d); return; }
+      toast("Выбор устарел — введите адрес ещё раз."); show("address", true);
+    }).catch(function (e) { btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  // ── переписка с нами (заход 2): вопрос и файл — нам в оба бота, ответ ложится сюда ──
+  function chatOpen(oid) {
+    st.chatOid = oid || "";
+    $("chat-sub").textContent = oid && st.order && st.order.oid === oid ? "Вопрос по заказу №" + st.order.short +
+      ". Напишите его или пришлите файл — ответим здесь." : "Напишите вопрос или пришлите файл — ответим здесь.";
+    $("msgs-banner").classList.add("hidden");
+    show("chat");
+    loadMsgs(false);
+  }
+
+  function drawMsgs(list) {
+    var box = $("chat-list"), n = (list || []).length;
+    if (n === st.chatN && n) return;
+    st.chatN = n;
+    box.innerHTML = n ? list.map(function (m) {
+      return '<div class="msg ' + (m.dir === "in" ? "in" : "out") + '">' + esc(m.text) +
+        (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; }).join("") +
+        (m.oid && m.dir === "out" && (m.kind === "late" || m.kind === "delivery") ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
+        "<small>" + esc(m.t) + "</small></div>";
+    }).join("") : '<p class="muted">Сообщений пока нет.</p>';
+    window.scrollTo(0, document.body.scrollHeight);
+  }
+
+  function loadMsgs(poll) {
+    if (st.chatPoll) { clearTimeout(st.chatPoll); st.chatPoll = null; }
+    api("msgs", { poll: !!poll }).then(function (d) {
+      if (d.msgs) drawMsgs(d.msgs);
+      if (!$("s-chat").classList.contains("hidden")) st.chatPoll = setTimeout(function () { loadMsgs(true); }, 5000);
+    }).catch(function () {
+      if (!$("s-chat").classList.contains("hidden")) st.chatPoll = setTimeout(function () { loadMsgs(true); }, 8000);
+    });
+  }
+
+  function sendMsg() {
+    var text = $("chat-text").value.trim(), file = $("chat-input").files[0];
+    if (!text && !file) { $("chat-text").focus(); return; }
+    if (file && file.size > 20 * 1024 * 1024) { toast("Файл больше 20 МБ — пришлите поменьше."); return; }
+    $("chat-send").disabled = true;
+    var req;
+    if (file) {
+      var fd = new FormData();
+      fd.append("text", text); fd.append("oid", st.chatOid || ""); fd.append("file", file, file.name);
+      req = fetch(API + "msg", { method: "POST", headers: headers(), body: fd }).then(function (r) {
+        if (r.status === 401) { show("auth"); throw new Error("auth"); }
+        return r.json().catch(function () { return { status: "error" }; });
+      });
+    } else req = api("msg", { text: text, oid: st.chatOid || "" });
+    req.then(function (d) {
+      $("chat-send").disabled = false;
+      if (d.status === "ok") {
+        $("chat-text").value = ""; $("chat-input").value = ""; $("chat-file").classList.add("hidden");
+        st.chatN = -1; if (d.msgs) drawMsgs(d.msgs); else loadMsgs(true);
+        return;
+      }
+      toast(d.text || "Не отправилось. Попробуйте ещё раз.");
+    }).catch(function (e) { $("chat-send").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
   }
 
   function esc(s) { var x = document.createElement("div"); x.textContent = s == null ? "" : String(s); return x.innerHTML; }
@@ -206,12 +287,14 @@
       r.className = "result ok";
       r.innerHTML = '<b class="t">✅ Нашли в Росреестре</b><div class="addr">' + esc(o.address || d.address) + "</div>" +
         (o.cad ? "<small>Кадастровый номер " + esc(o.cad) + "</small>" : "") +
-        (o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "");
+        (o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "") +
+        (o.plot && o.plot.cad ? "<small>И участок под домом: " + esc(o.plot.cad) + (o.plot.area ? ", " + esc(o.plot.area) + " м²" : "") + "</small>" : "");
     } else {
       r.className = "result wait";
       r.innerHTML = '<b class="t">📝 Адрес принят</b><div class="addr">' + esc(d.address) + "</div><small>" + esc(d.text || "") + "</small>";
     }
     $("confirm-err").classList.add("hidden");
+    $("order").textContent = "Заказать — " + rub(d.price || st.price);  // «Дом и участок» — две выписки
     show("confirm");
   }
 
@@ -318,7 +401,7 @@
     }
     box.innerHTML = head + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
-    }).join("") + "</ul>";
+    }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>';
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl]"), function (b) {
@@ -371,19 +454,6 @@
     }).catch(function (e) { $("pay").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
   }
 
-  function copyAddr() {
-    var text = st.copy || "";
-    var done = function () { toast("Адрес скопирован. Закройте приложение и отправьте его боту."); api("press", { what: "copy" }).catch(function () {}); };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done, fallback);
-    } else fallback();
-    function fallback() {
-      var t = document.createElement("textarea"); t.value = text; document.body.appendChild(t); t.select();
-      try { document.execCommand("copy"); done(); } catch (e) { toast("Не удалось скопировать — выделите адрес и скопируйте вручную."); }
-      document.body.removeChild(t);
-    }
-  }
-
   function guide(key) {
     var g = GUIDES[key];
     if (!g) return;
@@ -416,6 +486,9 @@
     if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
     if ((v = t.getAttribute("data-link"))) { e.preventDefault(); openLink(v); return; }
+    if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
+    if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
+    if ((v = t.getAttribute("data-order"))) { if (st.order && st.order.oid === v) openOrder(st.order); else { show("home"); hello(true); } return; }
     if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } show(v); return; }
   });
   $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };
@@ -425,7 +498,12 @@
   $("pay").onclick = pay;
   $("g-pdf").onclick = guidePdf;
   $("g-other").onclick = function () { guide(st.guide === "simple" ? "ext" : "simple"); };
-  $("copy").onclick = copyAddr;
+  $("chat-send").onclick = sendMsg;
+  $("chat-attach").onclick = function () { $("chat-input").click(); };
+  $("chat-input").onchange = function () {
+    var f = $("chat-input").files[0];
+    $("chat-file").textContent = f ? "📎 " + f.name : ""; $("chat-file").classList.toggle("hidden", !f);
+  };
   if (W && W.BackButton) { try { W.BackButton.onClick(back); } catch (e) {} }
 
   if (TG) {  // названия платформы в текстах; Telegram — развернуть на весь экран

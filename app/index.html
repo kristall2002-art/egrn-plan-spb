@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=8">
+<link rel="stylesheet" href="app.css?v=9">
 <link rel="stylesheet" href="cab.css?v=1">
 </head>
 <body>
@@ -29,6 +29,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР. Срок — от нескольких часов до двух дней.</p>
   </div>
   <div id="order-banner" class="banner hidden"></div>
+  <div id="msgs-banner" class="banner hidden"><b>📩 Вам ответили</b><br><button class="link" data-chat="">Открыть переписку</button></div>
   <div class="steps" data-active="0"></div>
   <h2>На какой объект нужна выписка?</h2>
   <div class="kinds" id="kinds"></div>
@@ -36,6 +37,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <p class="gcap">Инструкции для Госуслуг:</p>
   <button class="gbtn" data-guide="simple"><span>📘 Инструкция заказа простой выписки</span><em class="free">бесплатно</em></button>
   <button class="gbtn" data-guide="ext"><span>📘 Инструкция заказа расширенной выписки с планом</span><em>580 ₽<small>на Госуслугах</small></em></button>
+  <button class="gbtn" data-chat=""><span>💬 Написать нам</span><em>вопрос, файл</em></button>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="to-address">Далее — адрес объекта</button></div>
 </section>
@@ -109,19 +111,44 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   </div>
 </section>
 
-<!-- 6. Адрес — к боту в чат -->
+<!-- 6. Адрес — нам на проверку, ответ — в переписке здесь (заход 2; раньше — «отправьте адрес боту в чат») -->
 <section id="s-handoff" class="screen hidden">
   <div class="steps" data-active="1"></div>
   <div class="center">
-    <div class="big">💬</div>
-    <h2>Продолжим в чате с ботом</h2>
+    <div class="big">🔎</div>
+    <h2>Уточним адрес вручную</h2>
     <p id="handoff-text" class="pre"></p>
-    <p class="addr-box" id="handoff-addr"></p>
   </div>
   <div class="spacer"></div>
   <div class="bottom">
-    <button class="main" id="copy">Скопировать адрес</button>
+    <button class="main" data-chat="">💬 Открыть переписку</button>
     <button class="ghost" data-go="address">Ввести другой адрес</button>
+  </div>
+</section>
+
+<!-- 6а. Выбор объекта: несколько по адресу, дом с участком, другая улица (KATE 10.12.2026) -->
+<section id="s-choice" class="screen hidden">
+  <div class="steps" data-active="1"></div>
+  <div class="result ok"><b class="t">🔎 Проверили адрес в Росреестре</b><p id="choice-head" class="pre"></p></div>
+  <div id="choice-list"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="ghost" data-go="address">✏️ Адрес неверный — ввести другой</button></div>
+</section>
+
+<!-- 6б. Переписка с нами (заход 2): вопрос и файл — нам, ответ — сюда -->
+<section id="s-chat" class="screen hidden">
+  <h2 class="chat-h">💬 Переписка с нами</h2>
+  <p id="chat-sub" class="muted">Напишите вопрос или пришлите файл — ответим здесь.</p>
+  <div id="chat-list" class="chat"></div>
+  <div class="spacer"></div>
+  <div class="bottom chat-bottom">
+    <div id="chat-file" class="hint hidden"></div>
+    <textarea id="chat-text" rows="2" placeholder="Ваше сообщение"></textarea>
+    <div class="chat-row">
+      <button class="ghost" id="chat-attach">📎 Файл</button>
+      <button class="main" id="chat-send">Отправить</button>
+    </div>
+    <input type="file" id="chat-input" class="hidden">
   </div>
 </section>
 
@@ -204,7 +231,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=13"></script>
+<script src="app.js?v=14"></script>
 <script src="cab.js?v=2"></script>
 </body>
 </html>
