@@ -157,7 +157,10 @@
     E.api("cab/conv", { pf: pf, cid: +cid }).then(function (d) {
       var s = d.steps || [];
       $("conv-list").innerHTML = s.length ? s.slice(-60).map(function (x) {
-        return '<div class="msg ' + esc(x.kind) + '"><span class="mt">' + (ICON[x.kind] || "•") + " " + esc(x.t) + "</span>" + esc(x.text) + "</div>";
+        return '<div class="msg ' + esc(x.kind) + '"><span class="mt">' + (ICON[x.kind] || "•") + " " + esc(x.t) + "</span>" + esc(x.text) +
+          (x.links || []).map(function (f) {  // файл переписки приложения — скачать, как у клиента (11.12.2026)
+            return '<br><button class="link f" data-cf="' + esc(f.path) + '">📎 ' + esc(f.name) + "</button>";
+          }).join("") + "</div>";
       }).join("") : '<p class="muted">Переписки за две недели нет.</p>';
       var l = $("conv-list"); window.scrollTo(0, document.body.scrollHeight);
     }).catch(function () {});
@@ -244,6 +247,7 @@
       return;
     }
     if (t.getAttribute("data-a")) { onCard(t); return; }
+    if (t.getAttribute("data-cf")) { E.openLink(new URL(t.getAttribute("data-cf"), new URL(E.API, location.href)).href); return; }
   });
   $("cab-file").onchange = function () { upload(this.files && this.files[0]); };
   $("conv-send").onclick = sendReply;
