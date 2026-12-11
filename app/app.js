@@ -234,9 +234,12 @@
     var box = $("chat-list"), n = (list || []).length;
     if (n === st.chatN && n) return;
     st.chatN = n;
+    st.msgs = list || [];
     box.innerHTML = n ? list.map(function (m) {
       return '<div class="msg ' + (m.dir === "in" ? "in" : "out") + '">' + esc(m.text) +
-        (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; }).join("") +
+        (m.links ? m.links.map(function (f, i) {  // файл сообщения — скачать (инструкция, файл нашего ответа)
+          return '<button class="link f" data-mf="' + esc(m.id) + ":" + i + '">📎 ' + esc(f.name) + "</button>";
+        }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
         (m.oid && m.dir === "out" && (m.kind === "late" || m.kind === "delivery") ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
         "<small>" + esc(m.t) + "</small></div>";
     }).join("") : '<p class="muted">Сообщений пока нет.</p>';
@@ -488,6 +491,12 @@
     if ((v = t.getAttribute("data-link"))) { e.preventDefault(); openLink(v); return; }
     if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
     if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
+    if ((v = t.getAttribute("data-mf"))) {  // файл из переписки — скачать
+      var mi = v.split(":"), mm = (st.msgs || []).filter(function (x) { return String(x.id) === mi[0]; })[0];
+      var lk = mm && mm.links && mm.links[+mi[1]];
+      if (lk) openLink(new URL(lk.path, new URL(API, location.href)).href);
+      return;
+    }
     if ((v = t.getAttribute("data-order"))) { if (st.order && st.order.oid === v) openOrder(st.order); else { show("home"); hello(true); } return; }
     if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } show(v); return; }
   });
