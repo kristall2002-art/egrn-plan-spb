@@ -137,8 +137,9 @@
       st.appOnly = !!d.app_only;
       if (st.appOnly) {
         $("dl-chat-t").textContent = "Здесь, в приложении";
-        $("dl-chat-s").textContent = "на экране заказа; бот пришлёт уведомление";
+        $("dl-chat-s").textContent = "скачаете её на экране заказа";
         $("keep-chat").classList.add("hidden");
+        $("backup-hint").textContent = "Пришлём на неё чек.";
         $("pay-chat-note").classList.add("hidden");
       }
       // вид объекта, выбранный в боте, — сразу здесь, если клиент ещё не выбрал сам (KATE 10.12.2026: выбрал в боте
@@ -162,6 +163,7 @@
       } else b.classList.add("hidden");
       $("msgs-banner").classList.toggle("hidden", !(d.unseen > 0));  // нам ответили — переписка (заход 2)
       if (!again && d.start === "chat") chatOpen("");  // «Открыть приложение» из уведомления «Вам ответили»
+      if (!again && d.start === "order" && d.order) openOrder(d.order);  // вернулся после оплаты ЮKassa — экран заказа
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
   }
@@ -402,7 +404,7 @@
       head = filesBox(o) + objectBox(o);
       steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
-      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>' + (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране, а бот пришлёт уведомление." :
+      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>' + (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране. Загляните сюда — обычно от нескольких часов до двух дней." :
         "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
         goneBox(o) + objectBox(o);
     } else if (s === "delivered") {
