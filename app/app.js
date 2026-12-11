@@ -133,6 +133,14 @@
     if (PREVIEW) $("preview-note").classList.remove("hidden");
     api("hello", { again: !!again }).then(function (d) {
       st.price = d.price || 500;
+      // только приложение (Сергей через Проектирование 11.12.2026): выписка — здесь, на экране заказа; без «чата с ботом»
+      st.appOnly = !!d.app_only;
+      if (st.appOnly) {
+        $("dl-chat-t").textContent = "Здесь, в приложении";
+        $("dl-chat-s").textContent = "на экране заказа; бот пришлёт уведомление";
+        $("keep-chat").classList.add("hidden");
+        $("pay-chat-note").classList.add("hidden");
+      }
       // вид объекта, выбранный в боте, — сразу здесь, если клиент ещё не выбрал сам (KATE 10.12.2026: выбрал в боте
       // «Дом, здание», а приложение осталось на «Квартире» и искало квартиру)
       if (!again && d.kind && !st.kindPicked && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
@@ -379,10 +387,11 @@
   function drawOrder(o) {
     var s = o.status, box = $("pay-state"), bottom = $("pay-bottom");
     o = Object.assign({}, o, { where: o.where_plain || o.where });
+    var app = o.method === "app";  // заказ «в приложении»: выписка — на этом экране
     var steps = [["Адрес принят", "done"],
       ["Оплата", s === "awaiting_payment" ? "cur" : (s === "paid" || s === "delivered") ? "done" : "cur"],
       ["Заказываем выписку в Росреестре", s === "paid" ? "cur" : s === "delivered" ? "done" : ""],
-      ["Выписка приходит " + o.where.replace("сюда, в этот чат", "в чат с ботом"), s === "delivered" ? "done" : ""]];
+      [app ? "Выписка — здесь, на этом экране" : "Выписка приходит " + o.where.replace("сюда, в этот чат", "в чат с ботом"), s === "delivered" ? "done" : ""]];
     var head = "";
     if (s === "awaiting_payment") {
       head = '<div class="total"><span>К оплате</span><b>' + rub(o.amount || st.price) + "</b></div>" +
@@ -393,10 +402,11 @@
       head = filesBox(o) + objectBox(o);
       steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
-      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>Как только Росреестр выдаст выписку, она придёт ' + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.</small></div>" +
+      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>' + (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране, а бот пришлёт уведомление." :
+        "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
         goneBox(o) + objectBox(o);
     } else if (s === "delivered") {
-      head = '<div class="result ok"><b class="t">📎 Выписка отправлена</b><small>Она ' + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом") + ". Прочитайте её внимательно.</small></div>" +
+      head = '<div class="result ok"><b class="t">' + (app ? "📎 Выписка готова" : "📎 Выписка отправлена") + "</b><small>" + (app ? "Скачайте её ниже" : "Она " + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом")) + ". Прочитайте её внимательно.</small></div>" +
         filesBox(o) + objectBox(o);
     } else {
       head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» ниже — сделаем новую ссылку на этот же заказ.</small></div>';
