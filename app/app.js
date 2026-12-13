@@ -250,7 +250,7 @@
         (m.links ? m.links.map(function (f, i) {  // файл сообщения — скачать (инструкция, файл нашего ответа)
           return '<button class="link f" data-mf="' + esc(m.id) + ":" + i + '">📎 ' + esc(f.name) + "</button>";
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
-        (m.oid && m.dir === "out" && (m.kind === "late" || m.kind === "delivery") ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
+        (m.oid && m.dir === "out" && ["late", "delivery", "answer"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
         "<small>" + esc(m.t) + "</small></div>";
     }).join("") : '<p class="muted">Сообщений пока нет.</p>';
     window.scrollTo(0, document.body.scrollHeight);
@@ -373,64 +373,117 @@
       "туда придёт выписка. Потом можно вернуться сюда.</small>" +
       '<button class="main" id="open-chat" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
   }
-  // выписка готова (09.12.2026). Первым — «Открыть»: PDF сразу на экране, в браузере. Раньше были только ссылки на
-  // скачивание: браузер телефона показывал пустой экран, и клиент писал «Выписка не скачалась» (9d2606e1, 13.12.2026)
+  // Выписка готова (09.12.2026). Главная кнопка — скачать; «Открыть» — страницами прямо здесь, без браузера и чужого адреса
+  // на экране; «Прислать в чат» — файлом от бота, там его открывают и пересылают (Сергей через KATE 14.12.2026, 9d2606e1)
+  function pdfOf(o) {
+    var n = -1;
+    (o.files || []).forEach(function (x, i) { if (n < 0 && /\.pdf$/i.test(x.name)) n = i; });
+    return n;
+  }
+  function gbtn(attr, text) { return '<button class="gbtn dl" ' + attr + ' style="margin-top:8px"><span>' + text + "</span></button>"; }
   function filesBox(o) {
-    var f = o.files || [], open = "", save = "";
+    var f = o.files || [], pdf = pdfOf(o), save = "", more = "";
     if (!f.length) return "";
     f.forEach(function (x, i) {
-      var zip = /\.zip$/i.test(x.name);
-      if (x.open) open += '<button class="main dl" data-open="' + i + '" style="margin-top:8px">📄 Открыть выписку</button>';
-      save += '<button class="gbtn dl" data-dl="' + i + '" style="margin-top:8px"><span>📥 ' +
-        (zip ? "Скачать архив с подписью" : "Скачать файл PDF") + "</span></button>";
+      if (i === pdf) return;
+      more += gbtn('data-dl="' + i + '"', "📥 " + (/\.zip$/i.test(x.name) ? "Скачать архив с подписью" : "Скачать: " + esc(x.name)));
     });
-    return '<div class="result ok"><b class="t">📥 Выписка готова</b>' + open + save +
-      "<small>«Открыть» покажет выписку в браузере телефона, там же её можно сохранить. Скачанный файл ищите в загрузках телефона. " +
-      "Архив — та же выписка с электронной подписью Росреестра, он нужен для ведомств.</small></div>" + helpBox(f);
-  }
-
-  // Запасной путь (14.12.2026): браузер или загрузки подвели — страницы прямо здесь картинками или письмо на почту
-  function helpBox(f) {
-    var pdf = -1;
-    f.forEach(function (x, i) { if (pdf < 0 && x.open) pdf = i; });
-    return '<div class="result" id="dl-help"><b class="t">Не открылось или не скачалось?</b>' +
-      (pdf >= 0 ? '<button class="gbtn dl" data-view="' + pdf + '" style="margin-top:8px"><span>👁 Показать выписку прямо здесь</span></button>' : "") +
-      '<button class="gbtn dl" id="dl-mail" style="margin-top:8px"><span>✉️ Прислать на почту</span></button>' +
+    if (pdf >= 0) save = '<button class="main dl" data-dl="' + pdf + '" style="margin-top:8px">📥 Скачать файл PDF</button>' +
+      '<div id="dl-note" class="dlnote hidden"></div>' + gbtn('data-open="' + pdf + '"', "📄 Открыть выписку");
+    return '<div class="result ok" id="dl-box">' + save + (pdf < 0 ? '<div id="dl-note" class="dlnote hidden"></div>' : "") +
+      gbtn('id="dl-chat"', "💬 Прислать в чат " + (TG ? "Telegram" : "MAX")) + '<div id="dl-chat-note" class="dlnote hidden"></div>' + more +
+      gbtn('id="dl-mail"', "✉️ Прислать на почту") +
       '<div id="dl-mail-form" class="hidden"><input type="email" id="dl-mail-to" inputmode="email" autocomplete="email" placeholder="name@mail.ru">' +
-      '<button class="main" id="dl-mail-go" style="margin-top:8px">Отправить письмо</button></div><small id="dl-mail-note"></small></div>';
+      '<button class="main" id="dl-mail-go" style="margin-top:8px">Отправить письмо</button></div><div id="dl-mail-note" class="dlnote hidden"></div>' +
+      "<small>В архиве та же выписка с электронной подписью Росреестра, он нужен для ведомств.</small></div>";
   }
 
-  function viewDoc(o, n) {
+  function note(id, html, kind) {
+    var n = $(id);
+    if (!n) return;
+    n.className = "dlnote" + (kind ? " " + kind : "") + (html ? "" : " hidden");
+    n.innerHTML = html || "";
+  }
+
+  // Страницы выписки прямо в приложении. d = { oid|msg, n, url, name, oid для пересылки, back }
+  function viewDoc(d) {
     var box = $("doc-pages");
+    st.doc = d;
     box.className = "doc"; $("doc-zoom").textContent = "🔍 Крупнее";
     box.innerHTML = '<p class="muted">Готовим страницы…</p>';
+    note("doc-note", "");
+    $("doc-share").classList.toggle("hidden", !d.order);
+    $("doc-back").textContent = d.back || "← Вернуться к заказу";
     show("doc");
-    api("view", { oid: o.oid, n: n }).then(function (d) {
-      if (d.status !== "ok") { box.innerHTML = '<p class="muted">Показать здесь не получилось. Вернитесь к заказу и пришлите выписку себе на почту или напишите нам.</p>'; return; }
-      box.innerHTML = d.pages.map(function (p, i) {
+    api("view", d.msg ? { msg: d.msg, n: d.n } : { oid: d.oid, n: d.n }).then(function (r) {
+      if (st.doc !== d) return;
+      if (r.status !== "ok") { box.innerHTML = '<p class="muted">Показать здесь не получилось. Скачайте файл кнопкой ниже или напишите нам.</p>'; return; }
+      box.innerHTML = r.pages.map(function (p, i) {
         return '<img alt="Страница ' + (i + 1) + '" src="' + esc(fileUrl(p)) + '"' + (i > 1 ? ' loading="lazy"' : "") + ">";
-      }).join("") + (d.cut ? '<p class="muted">Показаны первые ' + d.pages.length + " страниц, остальные — в файле.</p>" : "");
-    }).catch(function (e) { if (e.message !== "auth") box.innerHTML = '<p class="muted">Нет связи. Вернитесь к заказу и попробуйте ещё раз.</p>'; });
+      }).join("") + (r.cut ? '<p class="muted">Показаны первые ' + r.pages.length + " страниц, остальные — в файле.</p>" : "");
+    }).catch(function (e) { if (e.message !== "auth") box.innerHTML = '<p class="muted">Нет связи. Вернитесь и попробуйте ещё раз.</p>'; });
   }
 
-  function bindHelp(o) {
-    var v = document.querySelector("#dl-help [data-view]"), form = $("dl-mail-form"), note = $("dl-mail-note");
-    if (v) v.onclick = function () { stopPoll(); viewDoc(o, +v.getAttribute("data-view")); };
-    if (!$("dl-mail")) return;
+  // Файл в чат с ботом: cb(ответ). В Telegram бот без разрешения писать не может — сначала спрашиваем
+  function toChat(o, noteId, cb) {
+    note(noteId, "⏳ Отправляем в чат…");
+    var go = function () {
+      api("tochat", { oid: o.oid }).then(function (d) {
+        if (d.status === "ok") {
+          o.chat_mid = d.mid || o.chat_mid || "";
+          if (st.order && st.order.oid === o.oid) st.order.chat_mid = o.chat_mid;
+          note(noteId, "✅ " + (d.again ? "Файлы уже" : "Файлы") + " в чате с ботом. Там выписку можно открыть, сохранить и переслать." +
+            '<button class="link" data-botchat="1">Открыть чат</button>' +
+            (canForward(o) ? '<button class="link" data-forward="1">Переслать в MAX</button>' : ""), "good");
+          if (cb) cb(d);
+          return;
+        }
+        note(noteId, d.status === "nochat" ? "Чат с ботом у вас ещё не открыт. Откройте его, нажмите «Начать», вернитесь сюда и нажмите ещё раз." +
+          '<button class="link" data-botchat="1">Открыть чат</button>' : "Отправить в чат не получилось. Скачайте файл или попробуйте ещё раз.", "bad");
+      }).catch(function (e) { if (e.message !== "auth") note(noteId, "Нет связи. Попробуйте ещё раз.", "bad"); });
+    };
+    if (TG && W && W.requestWriteAccess) { try { W.requestWriteAccess(go); return; } catch (e) {} }
+    go();
+  }
+  function canForward(o) { return !TG && W && W.shareMaxContent && W.platform !== "web" && !!o.chat_mid; }
+  function forward(o, noteId) {  // переслать сообщение бота с файлом — окно выбора чата самого MAX
+    Promise.resolve(W.shareMaxContent({ mid: o.chat_mid, chatType: "DIALOG" })).then(function (r) {
+      if (r && r.status === "shared") { press("share", o.oid); toast("Переслали."); }
+    }, function () { note(noteId, 'Переслать отсюда не получилось. Файл в чате с ботом, перешлите его оттуда.<button class="link" data-botchat="1">Открыть чат</button>', "bad"); });
+  }
+  function share(o, noteId) {
+    if (canForward(o)) { forward(o, noteId); return; }
+    toChat(o, noteId);
+  }
+
+  function bindFiles(o) {
+    var form = $("dl-mail-form");
+    if (!$("dl-box")) return;
+    $("dl-box").onclick = function (e) {
+      var t = e.target.closest("button");
+      if (!t) return;
+      if (t.hasAttribute("data-botchat")) openChat(o.bot_url);
+      else if (t.hasAttribute("data-forward")) forward(o, "dl-chat-note");
+    };
+    $("dl-chat").onclick = function () { toChat(o, "dl-chat-note"); };
     $("dl-mail").onclick = function () { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) $("dl-mail-to").focus(); };
     $("dl-mail-go").onclick = function () {
       var b = $("dl-mail-go"), to = $("dl-mail-to").value.trim();
       if (!to) { $("dl-mail-to").focus(); return; }
-      b.disabled = true; note.textContent = "Отправляем…";
+      b.disabled = true; note("dl-mail-note", "⏳ Отправляем письмо…");
       api("mail", { oid: o.oid, email: to }).then(function (d) {
-        b.disabled = false; note.textContent = d.text || "Письмо сейчас не ушло. Попробуйте ещё раз или напишите нам.";
+        b.disabled = false;
+        note("dl-mail-note", (d.status === "ok" ? "✅ " : "") + esc(d.text || "Письмо сейчас не ушло. Попробуйте ещё раз или напишите нам."), d.status === "ok" ? "good" : "bad");
         if (d.status === "ok") form.classList.add("hidden");
-      }).catch(function () { b.disabled = false; note.textContent = "Нет связи. Попробуйте ещё раз."; });
+      }).catch(function () { b.disabled = false; note("dl-mail-note", "Нет связи. Попробуйте ещё раз.", "bad"); });
     };
   }
   function openChat(url) {
     api("press", { what: "chat" }).catch(function () {});
-    try { if (W && W.openMaxLink && !TG) { W.openMaxLink(url); return; } } catch (e) {}
+    try {
+      if (W && W.openMaxLink && !TG) { W.openMaxLink(url); return; }
+      if (TG && W && W.openTelegramLink) { W.openTelegramLink(url); return; }
+    } catch (e) {}
     openLink(url);
   }
 
@@ -469,13 +522,15 @@
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {
       b.onclick = function () {
-        var view = b.hasAttribute("data-open"), x = (o.files || [])[+b.getAttribute(view ? "data-open" : "data-dl")];
+        var view = b.hasAttribute("data-open"), n = +b.getAttribute(view ? "data-open" : "data-dl"), x = (o.files || [])[n];
         if (!x) return;
         press(view ? "dl_open" : "dl", o.oid);
-        if (view) openLink(fileUrl(x.open)); else saveFile(fileUrl(x.path), x.save || x.name, o.oid);
+        if (!view) { saveFile(fileUrl(x.path), x.save || x.name, o.oid, "dl-note"); return; }
+        stopPoll();
+        viewDoc({ oid: o.oid, n: n, url: fileUrl(x.path), name: x.save || x.name, order: o });
       };
     });
-    bindHelp(o);
+    bindFiles(o);
   }
 
   function pollOrder() {
@@ -502,27 +557,50 @@
   function fileUrl(path) { return new URL(path, new URL(API, location.href)).href; }
 
   // Скачать файл в телефон: MAX велит делать это своим методом downloadFile (dev.max.ru/docs/webapps/bridge), ссылкой —
-  // «не поддерживается»; в Telegram — такой же метод с версии 8.0. Нет метода — ссылкой, как раньше.
-  function saveFile(url, name, oid) {
-    var told = function (what, text) { press(what, oid); toast(text, 6000); };
-    var fail = "Телефон не скачал файл. Нажмите «Показать выписку прямо здесь» или «Прислать на почту».";
+  // «не поддерживается»; в Telegram — такой же метод с версии 8.0. В браузерной версии — обычным сохранением. Ссылку на файл
+  // в браузере не открываем: там виден адрес сервера (Сергей через KATE 14.12.2026).
+  function saveFile(url, name, oid, noteId) {
+    var t0 = Date.now(), mob = W && (W.platform === "ios" || /^android/.test(W.platform || ""));
+    var say = function (html, kind) { if (noteId && $(noteId)) note(noteId, html, kind); else if (html) toast(html.replace(/<[^>]+>/g, " "), 6000); };
+    var place = W && W.platform === "ios" ? "Он сохранён в телефоне, ищите его в приложении «Файлы»" : mob ? "Он в «Загрузках» телефона" : "Он в папке «Загрузки»";
+    var done = function () { say("✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(name) + "</b>", "good"); };
+    var fail = function () {
+      press("dl_fail", oid);
+      say("Телефон не скачал файл. Нажмите «Открыть выписку» или «Прислать в чат».", "bad");
+    };
+    var wait = function (left) {  // «скачан» пишем, когда сервер отдал файл целиком
+      if (!oid) { setTimeout(done, 1500); return; }
+      api("fstate", { oid: oid }).then(function (d) {
+        if (d.ago != null && d.ago * 1000 < Date.now() - t0 + 2000) { setTimeout(done, 800); return; }
+        if (left > 0) setTimeout(function () { wait(left - 1); }, 1500);
+        else say("⏳ Файл ещё скачивается. Когда закончится: " + place.charAt(0).toLowerCase() + place.slice(1) + ". Нет файла? Нажмите «Прислать в чат».");
+      }).catch(function () { done(); });
+    };
+    var got = function () { press("dl_ok", oid); wait(8); };
+    var blob = function () {
+      fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.blob(); }).then(function (b) {
+        var a = document.createElement("a"), u = URL.createObjectURL(b);
+        a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(u); }, 60000);
+        press("dl_ok", oid); done();
+      }).catch(fail);
+    };
+    say("⏳ Скачиваем файл…");
     try {
       if (TG && W && W.downloadFile && W.isVersionAtLeast && W.isVersionAtLeast("8.0")) {
         W.downloadFile({ url: url, file_name: name }, function (ok) {
-          if (ok) told("dl_ok", "Скачиваем. Файл будет в загрузках телефона."); else told("dl_no", "Скачивание отменено.");
+          if (ok) got(); else { press("dl_no", oid); say("Скачивание отменено."); }
         });
         return;
       }
-      if (!TG && W && W.downloadFile && W.initData) {
-        toast("Скачиваем файл…", 6000);
+      if (!TG && W && W.downloadFile && W.initData && W.platform !== "web") {
         Promise.resolve(W.downloadFile(url, name)).then(function (r) {
-          if (r && r.status === "cancelled") told("dl_no", "Скачивание отменено.");
-          else told("dl_ok", "Скачиваем. Файл будет в загрузках телефона.");
-        }, function () { told("dl_fail", fail); });
+          if (r && r.status === "cancelled") { press("dl_no", oid); say("Скачивание отменено."); } else got();
+        }, function () { if (mob) fail(); else blob(); });
         return;
       }
     } catch (e) {}
-    openLink(url);
+    if (mob) fail(); else blob();
   }
 
   function openLink(url) {
@@ -585,7 +663,11 @@
     if ((v = t.getAttribute("data-mf"))) {  // файл из переписки — скачать
       var mi = v.split(":"), mm = (st.msgs || []).filter(function (x) { return String(x.id) === mi[0]; })[0];
       var lk = mm && mm.links && mm.links[+mi[1]];
-      if (lk) saveFile(fileUrl(lk.path), lk.save || lk.name);
+      if (!lk) return;
+      if (!/\.pdf$/i.test(lk.name)) { saveFile(fileUrl(lk.path), lk.save || lk.name); return; }
+      if (st.chatPoll) { clearTimeout(st.chatPoll); st.chatPoll = null; }
+      viewDoc({ msg: mi[0], n: +mi[1], url: fileUrl(lk.path), name: lk.save || lk.name, back: "← Вернуться к переписке",
+        order: mm.kind === "delivery" && st.order && st.order.oid === mm.oid ? st.order : null });
       return;
     }
     if ((v = t.getAttribute("data-order"))) {
@@ -594,7 +676,11 @@
         .catch(function (e) { if (e.message !== "auth") { show("home"); hello(true); } });
       return;
     }
-    if (t.hasAttribute("data-back")) { back(); return; }
+    if (t.hasAttribute("data-back")) { back(); if (!$("s-chat").classList.contains("hidden")) loadMsgs(true); return; }
+    if (t.id === "doc-save") { if (st.doc.oid) press("dl", st.doc.oid); saveFile(st.doc.url, st.doc.name, st.doc.oid, "doc-note"); return; }
+    if (t.id === "doc-share") { share(st.doc.order, "doc-note"); return; }
+    if ($("s-doc").contains(t) && t.hasAttribute("data-botchat")) { openChat(st.doc.order.bot_url); return; }
+    if ($("s-doc").contains(t) && t.hasAttribute("data-forward")) { forward(st.doc.order, "doc-note"); return; }
     if (t.id === "doc-zoom") {
       var big = $("doc-pages").classList.toggle("big");
       t.textContent = big ? "🔍 Мельче" : "🔍 Крупнее"; return;
@@ -628,6 +714,6 @@
     return TG ? { "X-Tg-Init-Data": INIT, "X-Preview": PREVIEW, "X-Platform": "tg" } : { "X-Max-Init-Data": INIT, "X-Preview": PREVIEW };
   }
   // для проверки и для кабинета админа (cab.js)
-  window.__egrn = { st: st, show: show, api: api, toast: toast, openLink: openLink, esc: esc, W: W, TG: TG, API: API,
+  window.__egrn = { st: st, show: show, api: api, toast: toast, openLink: openLink, saveFile: saveFile, esc: esc, W: W, TG: TG, API: API,
                     headers: headers, stopPoll: stopPoll };
 })();

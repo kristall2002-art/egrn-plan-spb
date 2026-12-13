@@ -171,3 +171,10 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .doc img { display: block; width: 100%; min-height: 120px; margin: 0 0 10px; border: 1px solid var(--line); background: #fff; }
 .doc.big img { width: 260%; max-width: none; }
 #dl-mail-form { margin-top: 8px; }
+.dlnote { margin: 8px 0 2px; padding: 9px 11px; border-radius: 11px; background: #fff; border: 1px solid var(--line); color: var(--ink);
+  font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.dlnote.good { border-color: var(--green); } .dlnote.bad { border-color: var(--red-b); }
+.dlnote button.link { display: block; margin-top: 7px; text-align: left; }
+#s-doc .bottom .dlnote { margin: 0 0 9px; }
+#s-doc .ghost { padding: 9px; }
+.doc-row { display: flex; gap: 8px; } .doc-row button.main { flex: 1; padding: 13px 8px; }
