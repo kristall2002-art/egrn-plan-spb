@@ -386,7 +386,47 @@
     });
     return '<div class="result ok"><b class="t">📥 Выписка готова</b>' + open + save +
       "<small>«Открыть» покажет выписку в браузере телефона, там же её можно сохранить. Скачанный файл ищите в загрузках телефона. " +
-      "Архив — та же выписка с электронной подписью Росреестра, он нужен для ведомств. Не открывается? Напишите нам кнопкой «Вопрос по заказу» ниже.</small></div>";
+      "Архив — та же выписка с электронной подписью Росреестра, он нужен для ведомств.</small></div>" + helpBox(f);
+  }
+
+  // Запасной путь (14.12.2026): браузер или загрузки подвели — страницы прямо здесь картинками или письмо на почту
+  function helpBox(f) {
+    var pdf = -1;
+    f.forEach(function (x, i) { if (pdf < 0 && x.open) pdf = i; });
+    return '<div class="result" id="dl-help"><b class="t">Не открылось или не скачалось?</b>' +
+      (pdf >= 0 ? '<button class="gbtn dl" data-view="' + pdf + '" style="margin-top:8px"><span>👁 Показать выписку прямо здесь</span></button>' : "") +
+      '<button class="gbtn dl" id="dl-mail" style="margin-top:8px"><span>✉️ Прислать на почту</span></button>' +
+      '<div id="dl-mail-form" class="hidden"><input type="email" id="dl-mail-to" inputmode="email" autocomplete="email" placeholder="name@mail.ru">' +
+      '<button class="main" id="dl-mail-go" style="margin-top:8px">Отправить письмо</button></div><small id="dl-mail-note"></small></div>';
+  }
+
+  function viewDoc(o, n) {
+    var box = $("doc-pages");
+    box.className = "doc"; $("doc-zoom").textContent = "🔍 Крупнее";
+    box.innerHTML = '<p class="muted">Готовим страницы…</p>';
+    show("doc");
+    api("view", { oid: o.oid, n: n }).then(function (d) {
+      if (d.status !== "ok") { box.innerHTML = '<p class="muted">Показать здесь не получилось. Вернитесь к заказу и пришлите выписку себе на почту или напишите нам.</p>'; return; }
+      box.innerHTML = d.pages.map(function (p, i) {
+        return '<img alt="Страница ' + (i + 1) + '" src="' + esc(fileUrl(p)) + '"' + (i > 1 ? ' loading="lazy"' : "") + ">";
+      }).join("") + (d.cut ? '<p class="muted">Показаны первые ' + d.pages.length + " страниц, остальные — в файле.</p>" : "");
+    }).catch(function (e) { if (e.message !== "auth") box.innerHTML = '<p class="muted">Нет связи. Вернитесь к заказу и попробуйте ещё раз.</p>'; });
+  }
+
+  function bindHelp(o) {
+    var v = document.querySelector("#dl-help [data-view]"), form = $("dl-mail-form"), note = $("dl-mail-note");
+    if (v) v.onclick = function () { stopPoll(); viewDoc(o, +v.getAttribute("data-view")); };
+    if (!$("dl-mail")) return;
+    $("dl-mail").onclick = function () { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) $("dl-mail-to").focus(); };
+    $("dl-mail-go").onclick = function () {
+      var b = $("dl-mail-go"), to = $("dl-mail-to").value.trim();
+      if (!to) { $("dl-mail-to").focus(); return; }
+      b.disabled = true; note.textContent = "Отправляем…";
+      api("mail", { oid: o.oid, email: to }).then(function (d) {
+        b.disabled = false; note.textContent = d.text || "Письмо сейчас не ушло. Попробуйте ещё раз или напишите нам.";
+        if (d.status === "ok") form.classList.add("hidden");
+      }).catch(function () { b.disabled = false; note.textContent = "Нет связи. Попробуйте ещё раз."; });
+    };
   }
   function openChat(url) {
     api("press", { what: "chat" }).catch(function () {});
@@ -431,10 +471,11 @@
       b.onclick = function () {
         var view = b.hasAttribute("data-open"), x = (o.files || [])[+b.getAttribute(view ? "data-open" : "data-dl")];
         if (!x) return;
-        api("press", { what: view ? "dl_open" : "dl" }).catch(function () {});
-        if (view) openLink(fileUrl(x.open)); else saveFile(fileUrl(x.path), x.save || x.name);
+        press(view ? "dl_open" : "dl", o.oid);
+        if (view) openLink(fileUrl(x.open)); else saveFile(fileUrl(x.path), x.save || x.name, o.oid);
       };
     });
+    bindHelp(o);
   }
 
   function pollOrder() {
@@ -454,13 +495,17 @@
     }, 5000);
   }
 
+  function press(what, oid) {  // нажатие с файлом — в ход заказа у Сергея: какой заказ и какой телефон
+    api("press", { what: what, oid: oid || "", plat: (W && W.platform) || "" }).catch(function () {});
+  }
+
   function fileUrl(path) { return new URL(path, new URL(API, location.href)).href; }
 
   // Скачать файл в телефон: MAX велит делать это своим методом downloadFile (dev.max.ru/docs/webapps/bridge), ссылкой —
   // «не поддерживается»; в Telegram — такой же метод с версии 8.0. Нет метода — ссылкой, как раньше.
-  function saveFile(url, name) {
-    var told = function (what, text) { api("press", { what: what }).catch(function () {}); toast(text, 6000); };
-    var fail = "Файл не скачался. Откройте заказ и нажмите «Открыть выписку» или напишите нам.";
+  function saveFile(url, name, oid) {
+    var told = function (what, text) { press(what, oid); toast(text, 6000); };
+    var fail = "Телефон не скачал файл. Нажмите «Показать выписку прямо здесь» или «Прислать на почту».";
     try {
       if (TG && W && W.downloadFile && W.isVersionAtLeast && W.isVersionAtLeast("8.0")) {
         W.downloadFile({ url: url, file_name: name }, function (ok) {
@@ -543,7 +588,17 @@
       if (lk) saveFile(fileUrl(lk.path), lk.save || lk.name);
       return;
     }
-    if ((v = t.getAttribute("data-order"))) { if (st.order && st.order.oid === v) openOrder(st.order); else { show("home"); hello(true); } return; }
+    if ((v = t.getAttribute("data-order"))) {
+      if (st.order && st.order.oid === v) { openOrder(st.order); return; }
+      api("status", { oid: v }).then(function (d) { if (d.order) openOrder(d.order); else { show("home"); hello(true); } })
+        .catch(function (e) { if (e.message !== "auth") { show("home"); hello(true); } });
+      return;
+    }
+    if (t.hasAttribute("data-back")) { back(); return; }
+    if (t.id === "doc-zoom") {
+      var big = $("doc-pages").classList.toggle("big");
+      t.textContent = big ? "🔍 Мельче" : "🔍 Крупнее"; return;
+    }
     if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } show(v); return; }
   });
   $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };

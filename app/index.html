@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=9">
+<link rel="stylesheet" href="app.css?v=10">
 <link rel="stylesheet" href="cab.css?v=2">
 </head>
 <body>
@@ -109,6 +109,14 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <button class="main" id="pay">🔒 Оплатить 500 ₽</button>
     <p class="note">Откроется защищённая страница ЮKassa.<span id="pay-chat-note"> Кнопка оплаты есть и в чате с ботом.</span></p>
   </div>
+</section>
+
+<!-- 5а. Выписка страницами прямо здесь — запасной путь, если телефон не открыл файл (14.12.2026) -->
+<section id="s-doc" class="screen hidden">
+  <button class="ghost" id="doc-zoom">🔍 Крупнее</button>
+  <div id="doc-pages" class="doc"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="main" data-back="1">← Вернуться к заказу</button></div>
 </section>
 
 <!-- 6. Адрес — нам на проверку, ответ — в переписке здесь (заход 2; раньше — «отправьте адрес боту в чат») -->
@@ -231,7 +239,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=18"></script>
+<script src="app.js?v=19"></script>
 <script src="cab.js?v=4"></script>
 </body>
 </html>

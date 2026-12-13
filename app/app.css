@@ -165,3 +165,9 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .msg button { margin-top: 6px; }
 .chat-bottom textarea { width: 100%; box-sizing: border-box; }
 .chat-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 6px; }
+
+/* Выписка страницами прямо в приложении (14.12.2026) */
+.doc { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 0 -16px; padding: 0 8px; }
+.doc img { display: block; width: 100%; min-height: 120px; margin: 0 0 10px; border: 1px solid var(--line); background: #fff; }
+.doc.big img { width: 260%; max-width: none; }
+#dl-mail-form { margin-top: 8px; }
