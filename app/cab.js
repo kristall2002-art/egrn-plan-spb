@@ -73,8 +73,21 @@
   function card(title, badge, badgeCls, lines, buttons) {
     return '<div class="ccard"><div class="ctop"><b>' + esc(title) + "</b>" +
       (badge ? '<span class="badge ' + (badgeCls || "") + '">' + esc(badge) + "</span>" : "") + "</div>" +
-      lines.filter(Boolean).map(function (l) { return '<p class="cline">' + l + "</p>"; }).join("") +
+      lines.filter(Boolean).map(function (l) { return l.indexOf("<details") === 0 ? l : '<p class="cline">' + l + "</p>"; }).join("") +
       (buttons.length ? '<div class="cbtns">' + buttons.join("") + "</div>" : "") + "</div>";
+  }
+
+  // Итог первой строкой и ход заказа по порядку — как на карточке заказа в чате (order_card.py; Сергей 13.12.2026)
+  function verdict(o) {
+    if (!o.card) return "";
+    var c = { ok: "ok", yes: "ok", done: "ok", sent: "info", came: "info", "new": "info" }[o.card.code] || "need";
+    return '<b class="vd ' + c + '">' + esc(o.card.verdict) + "</b>";
+  }
+  function story(o) {
+    var s = (o.card && o.card.story) || [];
+    if (!s.length) return "";
+    return '<details class="story"><summary>Как было (время МСК)</summary><ol>' +
+      s.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ol></details>";
   }
 
   function orders(d) {
@@ -105,8 +118,9 @@
       }
       if (o.uid) b.push(btn("💬", { a: "conv", pf: o.pf, cid: o.uid, name: o.name }, "sq"));
       h.push(card(o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), "оплачен", "green",
-        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created),
-         sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено"],
+        [verdict(o), esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created),
+         o.card ? "" : sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено",
+         story(o)],
         b));
     });
     if (!h.length) h.push('<p class="muted">Ничего не ждёт.</p>');
@@ -116,7 +130,7 @@
     rest.forEach(function (o) {
       var cls = o.status === "delivered" ? "green" : o.status === "awaiting_payment" ? "grey" : "red";
       h.push(card(o.name || "Клиент", o.status_text, cls,
-        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created)],
+        [o.status === "awaiting_payment" ? verdict(o) : "", esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), story(o)],
         o.uid ? [btn("💬 Переписка", { a: "conv", pf: o.pf, cid: o.uid, name: o.name })] : []));
     });
     return h.join("");
@@ -146,7 +160,7 @@
   }
 
   // ── переписка и ответ ──
-  var ICON = { "in": "👤", btn: "🔘", out: "🤖", admin: "🧑", start: "🚪", step: "•" };
+  var ICON = { "in": "👤", btn: "🔘", out: "🤖", admin: "🧑", start: "🚪", paid: "💰", step: "•" };
   function openConv(pf, cid, name) {
     st.conv = { pf: pf, cid: +cid };
     $("conv-name").textContent = name || ("Клиент " + cid);

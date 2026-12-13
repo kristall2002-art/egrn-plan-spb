@@ -59,3 +59,11 @@ table.wk td { padding: 8px 4px; border-bottom: 1px solid #f0f2f4; }
 .sheet-box p { white-space: pre-line; font-size: 15.5px; margin: 0 0 14px; overflow-wrap: anywhere; }
 .sheet-box .row2 { display: flex; gap: 10px; }
 .sheet-box .row2 button { flex: 1; }
+.vd { color: var(--ink); }
+.vd.ok { color: #1d6b43; }
+.vd.need { color: #a4460c; }
+.vd.info { color: #3b5674; }
+.story { margin-top: 8px; font-size: 14px; }
+.story summary { color: var(--teal-d); font-weight: 600; cursor: pointer; padding: 4px 0; }
+.story ol { margin: 6px 0 0; padding-left: 22px; }
+.story li { margin: 0 0 7px; color: #4b5560; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
