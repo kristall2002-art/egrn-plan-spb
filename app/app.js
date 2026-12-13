@@ -373,12 +373,20 @@
       "туда придёт выписка. Потом можно вернуться сюда.</small>" +
       '<button class="main" id="open-chat" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
   }
-  function filesBox(o) {  // выписка готова — скачать прямо здесь (09.12.2026)
-    var f = o.files || [];
+  // выписка готова (09.12.2026). Первым — «Открыть»: PDF сразу на экране, в браузере. Раньше были только ссылки на
+  // скачивание: браузер телефона показывал пустой экран, и клиент писал «Выписка не скачалась» (9d2606e1, 13.12.2026)
+  function filesBox(o) {
+    var f = o.files || [], open = "", save = "";
     if (!f.length) return "";
-    return '<div class="result ok"><b class="t">📥 Выписка готова — скачайте её здесь</b>' + f.map(function (x, i) {
-      return '<button class="main dl" data-dl="' + i + '" style="margin-top:8px">📥 ' + esc(x.name) + "</button>";
-    }).join("") + "<small>Файл откроется в браузере телефона. Архив — та же выписка с электронной подписью Росреестра.</small></div>";
+    f.forEach(function (x, i) {
+      var zip = /\.zip$/i.test(x.name);
+      if (x.open) open += '<button class="main dl" data-open="' + i + '" style="margin-top:8px">📄 Открыть выписку</button>';
+      save += '<button class="gbtn dl" data-dl="' + i + '" style="margin-top:8px"><span>📥 ' +
+        (zip ? "Скачать архив с подписью" : "Скачать файл PDF") + "</span></button>";
+    });
+    return '<div class="result ok"><b class="t">📥 Выписка готова</b>' + open + save +
+      "<small>«Открыть» покажет выписку в браузере телефона, там же её можно сохранить. Скачанный файл ищите в загрузках телефона. " +
+      "Архив — та же выписка с электронной подписью Росреестра, он нужен для ведомств. Не открывается? Напишите нам кнопкой «Вопрос по заказу» ниже.</small></div>";
   }
   function openChat(url) {
     api("press", { what: "chat" }).catch(function () {});
@@ -419,12 +427,12 @@
     }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>';
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
-    Array.prototype.forEach.call(box.querySelectorAll("[data-dl]"), function (b) {
+    Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {
       b.onclick = function () {
-        var x = (o.files || [])[+b.getAttribute("data-dl")];
+        var view = b.hasAttribute("data-open"), x = (o.files || [])[+b.getAttribute(view ? "data-open" : "data-dl")];
         if (!x) return;
-        api("press", { what: "dl" }).catch(function () {});
-        openLink(new URL(x.path, new URL(API, location.href)).href);
+        api("press", { what: view ? "dl_open" : "dl" }).catch(function () {});
+        if (view) openLink(fileUrl(x.open)); else saveFile(fileUrl(x.path), x.save || x.name);
       };
     });
   }
@@ -444,6 +452,32 @@
         pollOrder();
       }).catch(function () { pollOrder(); });
     }, 5000);
+  }
+
+  function fileUrl(path) { return new URL(path, new URL(API, location.href)).href; }
+
+  // Скачать файл в телефон: MAX велит делать это своим методом downloadFile (dev.max.ru/docs/webapps/bridge), ссылкой —
+  // «не поддерживается»; в Telegram — такой же метод с версии 8.0. Нет метода — ссылкой, как раньше.
+  function saveFile(url, name) {
+    var told = function (what, text) { api("press", { what: what }).catch(function () {}); toast(text, 6000); };
+    var fail = "Файл не скачался. Откройте заказ и нажмите «Открыть выписку» или напишите нам.";
+    try {
+      if (TG && W && W.downloadFile && W.isVersionAtLeast && W.isVersionAtLeast("8.0")) {
+        W.downloadFile({ url: url, file_name: name }, function (ok) {
+          if (ok) told("dl_ok", "Скачиваем. Файл будет в загрузках телефона."); else told("dl_no", "Скачивание отменено.");
+        });
+        return;
+      }
+      if (!TG && W && W.downloadFile && W.initData) {
+        toast("Скачиваем файл…", 6000);
+        Promise.resolve(W.downloadFile(url, name)).then(function (r) {
+          if (r && r.status === "cancelled") told("dl_no", "Скачивание отменено.");
+          else told("dl_ok", "Скачиваем. Файл будет в загрузках телефона.");
+        }, function () { told("dl_fail", fail); });
+        return;
+      }
+    } catch (e) {}
+    openLink(url);
   }
 
   function openLink(url) {
@@ -506,7 +540,7 @@
     if ((v = t.getAttribute("data-mf"))) {  // файл из переписки — скачать
       var mi = v.split(":"), mm = (st.msgs || []).filter(function (x) { return String(x.id) === mi[0]; })[0];
       var lk = mm && mm.links && mm.links[+mi[1]];
-      if (lk) openLink(new URL(lk.path, new URL(API, location.href)).href);
+      if (lk) saveFile(fileUrl(lk.path), lk.save || lk.name);
       return;
     }
     if ((v = t.getAttribute("data-order"))) { if (st.order && st.order.oid === v) openOrder(st.order); else { show("home"); hello(true); } return; }
