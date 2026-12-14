@@ -23,10 +23,11 @@
   // страница с GitHub Pages ходит через посредника на reg.ru (~/egrn-plan-bot/miniapp/regru-proxy), он — на сервер по IPv6
   var API = /github\.io$/.test(location.hostname) ? "https://rinazolotareva.ru/egrn-app/" : "/api/";
   var STEPS = ["Объект", "Адрес", "Оплата", "Выписка"];
-  // Инструкции Госуслуг — прямо в приложении: шаги на экране и PDF со снимками с нашего сайта; в чат — только копия,
+  // Инструкции Госуслуг — прямо в приложении: шаги на экране и PDF со снимками — страницами там же; в чат — только копия,
   // если он открыт (Сергей через Проектирование 09.12.2026: из закрытого чата инструкция не доходила, клиентка Ирина).
-  // Шаги — по тем же PDF (~/egrn-plan-bot/guides_gosuslugi), файлы на сайте — instrukcii/.
-  var PDF_BASE = "https://kristall2002-art.github.io/egrn-plan-spb/instrukcii/";
+  // Шаги — по тем же PDF (~/egrn-plan-bot/guides_gosuslugi), файлы на сайте — instrukcii/ (запас для «Скачать»,
+  // если сервер не ответил). Адрес сайта клиенту не показываем (Сергей 30.09.2026, KATE 14.12.2026).
+  var PDF_BASE = new URL("../instrukcii/", location.href).href;
   var GUIDES = {
     simple: {
       title: "Простая выписка на свою квартиру — бесплатно",
@@ -405,7 +406,7 @@
     n.innerHTML = html || "";
   }
 
-  // Страницы выписки прямо в приложении. d = { oid|msg, n, url, name, oid для пересылки, back }
+  // Страницы PDF прямо в приложении. d = { oid|msg|guide, n, url, name, order — для пересылки, back }
   function viewDoc(d) {
     var box = $("doc-pages");
     st.doc = d;
@@ -415,8 +416,9 @@
     $("doc-share").classList.toggle("hidden", !d.order);
     $("doc-back").textContent = d.back || "← Вернуться к заказу";
     show("doc");
-    api("view", d.msg ? { msg: d.msg, n: d.n } : { oid: d.oid, n: d.n }).then(function (r) {
+    api("view", d.guide ? { guide: d.guide } : d.msg ? { msg: d.msg, n: d.n } : { oid: d.oid, n: d.n }).then(function (r) {
       if (st.doc !== d) return;
+      if (r.path) { d.url = fileUrl(r.path); d.name = r.save; }  // инструкция: файл — с сервера, с его именем
       if (r.status !== "ok") { box.innerHTML = '<p class="muted">Показать здесь не получилось. Скачайте файл кнопкой ниже или напишите нам.</p>'; return; }
       box.innerHTML = r.pages.map(function (p, i) {
         return '<img alt="Страница ' + (i + 1) + '" src="' + esc(fileUrl(p)) + '"' + (i > 1 ? ' loading="lazy"' : "") + ">";
@@ -566,7 +568,7 @@
     var done = function () { say("✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(name) + "</b>", "good"); };
     var fail = function () {
       press("dl_fail", oid);
-      say("Телефон не скачал файл. Нажмите «Открыть выписку» или «Прислать в чат».", "bad");
+      say("Телефон не скачал файл. " + (oid ? "Нажмите «Открыть выписку» или «Прислать в чат»." : "Попробуйте ещё раз."), "bad");
     };
     var wait = function (left) {  // «скачан» пишем, когда сервер отдал файл целиком
       if (!oid) { setTimeout(done, 1500); return; }
@@ -645,7 +647,38 @@
   function guidePdf() {
     var g = GUIDES[st.guide];
     api("press", { what: "pdf_" + st.guide }).catch(function () {});
-    openLink(PDF_BASE + g.pdf);
+    viewDoc({ guide: st.guide, n: 0, url: PDF_BASE + g.pdf, name: g.pdf, back: "← Вернуться к инструкции" });
+  }
+
+  // Договор-оферта и Политика: текст берём со своей же страницы сайта и показываем здесь. Адрес сайта в тексте — его
+  // названием, почта — просто текстом, ссылки на ботов — средствами самого мессенджера.
+  function law(key) {
+    var box = $("law-body");
+    $("law-title").textContent = key === "offerta" ? "Договор-оферта" : "Политика обработки персональных данных";
+    box.innerHTML = '<p class="muted">Загружаю…</p>';
+    st.law = key;
+    show("law");
+    fetch("../" + key + ".html").then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); }).then(function (t) {
+      if (st.law !== key) return;
+      var src = new DOMParser().parseFromString(t, "text/html").querySelector(".content");
+      Array.prototype.forEach.call(src.querySelectorAll(".back-link, script, style"), function (x) { x.remove(); });
+      Array.prototype.forEach.call(src.querySelectorAll("[id]"), function (x) { x.removeAttribute("id"); });
+      Array.prototype.forEach.call(src.querySelectorAll("a"), function (a) {
+        var h = a.getAttribute("href") || "", m = h.match(/^(offerta|politika)\.html/);
+        if (m) { a.setAttribute("href", "#"); a.setAttribute("data-law", m[1]); }
+        else if (/^https:\/\/(t\.me|max\.ru)\//.test(h)) { a.setAttribute("href", "#"); a.removeAttribute("target"); a.setAttribute("data-link", h); }
+        else a.replaceWith(/github\.io/.test(h) ? "«Выписка из ЕГРН»" : a.textContent);
+      });
+      box.innerHTML = src.innerHTML;
+      window.scrollTo(0, 0);
+    }).catch(function () { if (st.law === key) box.innerHTML = '<p class="muted">Нет связи. Вернитесь и попробуйте ещё раз.</p>'; });
+  }
+  function botLink(url) {
+    try {
+      if (TG && /\/\/t\.me\//.test(url) && W.openTelegramLink) { W.openTelegramLink(url); return; }
+      if (!TG && /\/\/max\.ru\//.test(url) && W.openMaxLink) { W.openMaxLink(url); return; }
+    } catch (e) {}
+    openLink(url);
   }
 
   // ── события ──
@@ -657,7 +690,8 @@
     if ((v = t.getAttribute("data-guide"))) { guide(v); return; }
     if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
-    if ((v = t.getAttribute("data-link"))) { e.preventDefault(); openLink(v); return; }
+    if ((v = t.getAttribute("data-link"))) { e.preventDefault(); botLink(v); return; }
+    if ((v = t.getAttribute("data-law"))) { e.preventDefault(); law(v); return; }
     if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
     if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
     if ((v = t.getAttribute("data-mf"))) {  // файл из переписки — скачать

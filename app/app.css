@@ -178,3 +178,12 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 #s-doc .bottom .dlnote { margin: 0 0 9px; }
 #s-doc .ghost { padding: 9px; }
 .doc-row { display: flex; gap: 8px; } .doc-row button.main { flex: 1; padding: 13px 8px; }
+
+/* Договор-оферта и Политика прямо в приложении (14.12.2026) */
+.law h2 { font-size: 16px; margin: 14px 0 6px; } .law h3 { font-size: 15px; margin: 14px 0 5px; }
+.law p, .law li { font-size: 14px; line-height: 1.45; margin: 0 0 8px; overflow-wrap: anywhere; }
+.law ul, .law ol { margin: 0 0 8px; padding-left: 20px; }
+.law a { color: var(--teal); font-weight: 600; text-decoration: none; }
+.law hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
+.law .warning-box { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--amber-l); border: 1px solid var(--amber-b); }
+.law .warning-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }

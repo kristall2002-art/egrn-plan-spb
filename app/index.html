@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=11">
+<link rel="stylesheet" href="app.css?v=12">
 <link rel="stylesheet" href="cab.css?v=2">
 </head>
 <body>
@@ -82,8 +82,8 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <p class="hint" id="backup-hint">Пришлём на неё чек, а если чат с ботом будет недоступен — и выписку.</p>
     <p class="hint" id="keep-chat">⚠️ Не удаляйте чат с ботом, пока не получите выписку: иначе мы не сможем её прислать.</p>
   </div>
-  <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/offerta.html">договор-оферту</a>.
-    Как мы обрабатываем данные — в <a href="#" data-link="https://kristall2002-art.github.io/egrn-plan-spb/politika.html">Политике обработки персональных данных</a>.</p>
+  <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-law="offerta">договор-оферту</a>.
+    Как мы обрабатываем данные — в <a href="#" data-law="politika">Политике обработки персональных данных</a>.</p>
   <p id="confirm-err" class="err hidden"></p>
   <div class="spacer"></div>
   <div class="bottom">
@@ -181,7 +181,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="bottom"><button class="ghost" data-go="address">Ввести другой адрес</button></div>
 </section>
 
-<!-- 8. Инструкция Госуслуг — прямо здесь: шаги и PDF (09.12.2026) -->
+<!-- 8. Инструкция Госуслуг — прямо здесь: шаги и PDF страницами (экран s-doc, 14.12.2026) -->
 <section id="s-guide" class="screen hidden">
   <h2 id="g-title"></h2>
   <p id="g-lead" class="muted"></p>
@@ -192,8 +192,15 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="spacer"></div>
   <div class="bottom">
     <button class="main" id="g-pdf">📥 Открыть инструкцию со снимками экрана (PDF)</button>
-    <p class="note">Файл откроется в браузере телефона — его можно сохранить.</p>
   </div>
+</section>
+
+<!-- 9. Договор-оферта и Политика — текстом прямо здесь, без браузера и адреса сайта (KATE 14.12.2026) -->
+<section id="s-law" class="screen hidden">
+  <h2 id="law-title"></h2>
+  <div id="law-body" class="law"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="ghost" data-back="1">← Вернуться к заказу</button></div>
 </section>
 
 <!-- Кабинет админа -->
@@ -246,7 +253,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=20"></script>
+<script src="app.js?v=21"></script>
 <script src="cab.js?v=5"></script>
 </body>
 </html>
