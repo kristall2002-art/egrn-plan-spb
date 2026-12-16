@@ -53,7 +53,7 @@
     }
   };
   var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
-             history: [], poll: null, payUrl: null, payOid: null, payAt: 0, guide: "simple" };
+             history: [], poll: null, payUrl: null, payOid: null, payAt: 0, payUsed: false, guide: "simple" };
 
   function $(id) { return document.getElementById(id); }
   function kindOf(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i]; return KINDS[0]; }
@@ -343,7 +343,7 @@
       }
       if (d.status === "pay") {
         if (d.note) { $("backup-hint").textContent = d.note; toast(d.note, 7000); }  // почту не приняли для чека — чек нам, оплата как обычно
-        st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); openOrder(d.order); return;
+        st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); st.payUsed = false; openOrder(d.order); return;
       }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
       if (d.status === "busy") return;
@@ -618,18 +618,25 @@
   function pay() {
     var go = function (url) { api("press", { what: "pay" }).catch(function () {}); openLink(url); };
     var o = st.order;
-    if (st.payUrl && o && st.payOid === o.oid && o.status === "awaiting_payment" && Date.now() - st.payAt < 40 * 60000) { go(st.payUrl); return; }
     if (!o || !o.oid) { toast("Введите адрес ещё раз — сделаем заказ."); return; }
-    // ссылки под рукой нет или истекла — та же или новая на этот же заказ, прямо здесь (раньше — «нажмите в чате с ботом»)
+    var mine = st.payUrl && st.payOid === o.oid && o.status === "awaiting_payment", age = Date.now() - st.payAt;
+    if (mine && !st.payUsed && age < 40 * 60000) { st.payUsed = true; go(st.payUrl); return; }
+    // нажал ещё раз — платёж не прошёл: сервер сверит его с ЮKassa и сразу даст новую ссылку на этот же заказ
+    // (KATE 16.12.2026, заказ be61c860: час открывалась одна и та же зависшая страница)
     $("pay").disabled = true;
     api("repay", { oid: o.oid }).then(function (d) {
       $("pay").disabled = false;
       if (d.order) { st.order = d.order; drawOrder(d.order); pollOrder(); }
-      if (d.status === "pay" && d.url) { st.payUrl = d.url; st.payOid = o.oid; st.payAt = Date.now(); go(d.url); return; }
+      if (d.status === "pay" && d.url) { st.payUrl = d.url; st.payOid = o.oid; st.payAt = Date.now(); st.payUsed = true; go(d.url); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
       if (d.status === "busy" || (d.status === "ok" && d.paid)) return;
       if (d.status !== "ok") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
-    }).catch(function (e) { $("pay").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+    }).catch(function (e) {
+      $("pay").disabled = false;
+      if (e.message === "auth") return;
+      if (mine && age < 50 * 60000) { go(st.payUrl); return; }  // до сервера не достучались — прежняя ссылка ещё жива
+      toast("Нет связи. Попробуйте ещё раз.");
+    });
   }
 
   function guide(key) {
