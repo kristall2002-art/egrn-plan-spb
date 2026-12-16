@@ -140,7 +140,7 @@
         $("dl-chat-t").textContent = "Здесь, в приложении";
         $("dl-chat-s").textContent = "скачаете её на экране заказа";
         $("keep-chat").classList.add("hidden");
-        $("backup-hint").textContent = "Пришлём на неё чек.";
+        $("backup-hint").textContent = "Чек придёт на неё сразу после оплаты. Если чат с ботом будет недоступен — пришлём туда и готовую выписку.";
         $("pay-chat-note").classList.add("hidden");
       }
       // вид объекта, выбранный в боте, — сразу здесь, если клиент ещё не выбрал сам (KATE 10.12.2026: выбрал в боте
@@ -318,6 +318,7 @@
       el.classList.toggle("on", el.getAttribute("data-delivery") === v);
     });
     $("email").classList.toggle("hidden", v !== "email");
+    $("email-hint").classList.toggle("hidden", v !== "email");  // почта доставки — она же для чека, второй раз не вводить
     $("backup-box").classList.toggle("hidden", v === "email");  // почта для чека и запасной доставки — по желанию
     if (v === "email") $("email").focus();
   }
