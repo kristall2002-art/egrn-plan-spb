@@ -341,7 +341,10 @@
         askWrite(makeOrder, function () { err.textContent = d.text; err.classList.remove("hidden"); });
         return;
       }
-      if (d.status === "pay") { st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); openOrder(d.order); return; }
+      if (d.status === "pay") {
+        if (d.note) { $("backup-hint").textContent = d.note; toast(d.note, 7000); }  // почту не приняли для чека — чек нам, оплата как обычно
+        st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); openOrder(d.order); return;
+      }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
       if (d.status === "busy") return;
       err.textContent = d.text || "Не получилось. Попробуйте ещё раз."; err.classList.remove("hidden");
