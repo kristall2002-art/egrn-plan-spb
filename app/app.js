@@ -252,6 +252,7 @@
           return '<button class="link f" data-mf="' + esc(m.id) + ":" + i + '">📎 ' + esc(f.name) + "</button>";
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
         (m.oid && m.dir === "out" && ["late", "delivery", "answer"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
+        (m.kind === "auto_order" ? '<button class="main ord" data-go="home">Заказать выписку</button>' : "") +
         "<small>" + esc(m.t) + "</small></div>";
     }).join("") : '<p class="muted">Сообщений пока нет.</p>';
     window.scrollTo(0, document.body.scrollHeight);

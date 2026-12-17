@@ -187,3 +187,4 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .law hr { border: 0; border-top: 1px solid var(--line); margin: 14px 0; }
 .law .warning-box { margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: var(--amber-l); border: 1px solid var(--amber-b); }
 .law .warning-title { font-weight: 700; font-size: 14px; margin-bottom: 4px; }
+.msg button.ord { width: 100%; margin: 10px 0 4px; }
