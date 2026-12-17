@@ -373,6 +373,32 @@
     return '<div class="result ok"><b class="t">🏠 Ваш объект в Росреестре</b><div class="addr">' + esc(x.address) + "</div>" +
       "<small>Кадастровый номер: " + esc(x.cad) + (x.area ? " · площадь " + esc(x.area) + " м²" : "") + "</small></div>";
   }
+  // «Это ваш объект?» — номер нашёлся после оплаты: «Да» или «Нет, не мой» прямо здесь (Сергей через KATE 18.12.2026)
+  function confirmBox(o) {
+    var x = o.confirm;
+    if (!x || !x.cad) return "";
+    return '<div class="result wait" id="confirm-box"><b class="t">📍 Это ваш объект?</b><div class="addr">' + esc(x.address) + "</div>" +
+      "<small>Кадастровый номер: " + esc(x.cad) + (x.area ? " · площадь " + esc(x.area) + " м²" : "") + "</small>" +
+      '<button class="main" data-confirm="1" style="margin-top:10px">✅ Да, это мой объект</button>' +
+      '<button class="gbtn" data-confirm="0" style="margin-top:8px"><span>✏️ Нет, не мой</span></button></div>';
+  }
+  function bindConfirm(o) {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-confirm]"), function (b) {
+      b.onclick = function () {
+        var yes = b.getAttribute("data-confirm") === "1";
+        Array.prototype.forEach.call(document.querySelectorAll("[data-confirm]"), function (x) { x.disabled = true; });
+        api("confirm", { oid: o.oid, yes: yes }).then(function () {
+          return api("status", { oid: o.oid });
+        }).then(function (d) {
+          if (d && d.order) { st.order = d.order; drawOrder(d.order); }
+          toast(yes ? "Спасибо! Объект подтверждён." : "Спасибо! Проверим адрес и напишем вам в переписке.");
+        }).catch(function (e) {
+          Array.prototype.forEach.call(document.querySelectorAll("[data-confirm]"), function (x) { x.disabled = false; });
+          if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз.");
+        });
+      };
+    });
+  }
   function goneBox(o) {
     if (!o.chat_gone) return "";
     return '<div class="result wait"><b class="t">⚠️ ' + esc(GONE_SHORT) + "</b><small>Откройте чат с ботом и нажмите «Начать» — " +
@@ -508,13 +534,14 @@
         '<p class="muted" style="color:#182026;font-weight:600">Способы оплаты на странице ЮKassa</p>' +
         '<div class="methods"><span>SberPay</span><span>СБП</span><span>Банковская карта</span><span>ЮMoney</span></div>';
       steps[1][0] = "Ждём оплату — бот увидит её сам";
+      head = confirmBox(o) + head;
     } else if (s === "paid" && o.files && o.files.length) {  // выписка готова, а в чат не дошла — скачать здесь
       head = filesBox(o) + objectBox(o);
       steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
       head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>' + (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране. Загляните сюда — обычно от нескольких часов до двух дней." :
         "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
-        goneBox(o) + objectBox(o);
+        goneBox(o) + (o.confirm ? confirmBox(o) : objectBox(o));
     } else if (s === "delivered") {
       head = '<div class="result ok"><b class="t">' + (app ? "📎 Выписка готова" : "📎 Выписка отправлена") + "</b><small>" + (app ? "Скачайте её ниже" : "Она " + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом")) + ". Прочитайте её внимательно.</small></div>" +
         filesBox(o) + objectBox(o);
@@ -538,6 +565,7 @@
       };
     });
     bindFiles(o);
+    bindConfirm(o);
   }
 
   function pollOrder() {
@@ -548,6 +576,7 @@
         if (d.order) {
           var changed = d.order.status !== st.order.status || !!d.order.chat_gone !== !!st.order.chat_gone ||
             JSON.stringify(d.order.object || null) !== JSON.stringify(st.order.object || null) ||
+            JSON.stringify(d.order.confirm || null) !== JSON.stringify(st.order.confirm || null) ||
             (d.order.files || []).length !== (st.order.files || []).length;
           st.order = d.order;
           if (changed) drawOrder(d.order);
