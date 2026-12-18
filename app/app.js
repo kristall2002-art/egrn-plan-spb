@@ -222,6 +222,30 @@
     show("choice");
   }
 
+  // «Да, это мой — заказать» под нашим ответом: объект по номеру — сразу экран «Нашли в Росреестре» и «Заказать»,
+  // без повторного ввода адреса и номера (Сергей через KATE 18.12.2026: «Зачем мы дважды гоняем клиента?»)
+  function offerPick(v, btn) {
+    var a = v.split(":");
+    btn.disabled = true;
+    api("offer", { msg: +a[0], n: +a[1] }).then(function (d) {
+      btn.disabled = false;
+      if (d.kind && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
+      if (d.status === "refused") { $("refused-text").textContent = (d.text || "").replace(/^😔\s*/, ""); show("refused"); return; }
+      if (d.status === "handoff") { handoff(d); return; }
+      if (d.job) { st.job = d.job; $("checking-addr").textContent = d.address; if (d.status === "checking") show("checking"); pollCheck(d); return; }
+      toast("По этому номеру заказ уже оформлен — откройте его на главном экране.");
+    }).catch(function (e) { btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  function offerNo(cad, btn) {
+    btn.disabled = true;
+    api("msg", { text: "Нет, это не мой объект: " + cad, oid: "" }).then(function (d) {
+      btn.disabled = false;
+      if (d.status === "ok") { st.chatN = -1; if (d.msgs) drawMsgs(d.msgs); else loadMsgs(true); return; }
+      toast(d.text || "Не отправилось. Попробуйте ещё раз.");
+    }).catch(function (e) { btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
   function pick(n, btn) {
     btn.disabled = true;
     api("pick", { job: st.job, n: n }).then(function (d) {
@@ -253,6 +277,12 @@
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
         (m.oid && m.dir === "out" && ["late", "delivery", "answer"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
         (m.kind === "auto_order" ? '<button class="main ord" data-go="home">Заказать выписку</button>' : "") +
+        // наш ответ с кадастровым номером — «Это ваш объект?» и заказ по нему сразу (Сергей через KATE 18.12.2026)
+        (m.offer && m.dir === "out" ? m.offer.map(function (o) {
+          return '<div class="offer"><b>Это ваш объект? Кадастровый номер ' + esc(o.cad) + "</b>" +
+            '<button class="main ord" data-offer="' + esc(m.id) + ":" + o.n + '">✅ Да, это мой — заказать ' + rub(st.price) + "</button>" +
+            '<button class="link" data-offer-no="' + esc(o.cad) + '">Нет, не мой</button></div>';
+        }).join("") : "") +
         "<small>" + esc(m.t) + "</small></div>";
     }).join("") : '<p class="muted">Сообщений пока нет.</p>';
     window.scrollTo(0, document.body.scrollHeight);
@@ -738,6 +768,8 @@
     if ((v = t.getAttribute("data-law"))) { e.preventDefault(); law(v); return; }
     if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
     if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
+    if ((v = t.getAttribute("data-offer"))) { offerPick(v, t); return; }
+    if ((v = t.getAttribute("data-offer-no"))) { offerNo(v, t); return; }
     if ((v = t.getAttribute("data-mf"))) {  // файл из переписки — скачать
       var mi = v.split(":"), mm = (st.msgs || []).filter(function (x) { return String(x.id) === mi[0]; })[0];
       var lk = mm && mm.links && mm.links[+mi[1]];
