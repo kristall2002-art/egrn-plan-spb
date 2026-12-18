@@ -279,8 +279,9 @@
         (m.kind === "auto_order" ? '<button class="main ord" data-go="home">Заказать выписку</button>' : "") +
         // наш ответ с кадастровым номером — «Это ваш объект?» и заказ по нему сразу (Сергей через KATE 18.12.2026)
         (m.offer && m.dir === "out" ? m.offer.map(function (o) {
-          return '<div class="offer"><b>Это ваш объект? Кадастровый номер ' + esc(o.cad) + "</b>" +
-            '<button class="main ord" data-offer="' + esc(m.id) + ":" + o.n + '">✅ Да, это мой — заказать ' + rub(st.price) + "</button>" +
+          // номер — только когда кнопок несколько (дом и участок): одна — номер уже в тексте сообщения
+          return '<div class="offer"><b>Это ваш объект?' + (m.offer.length > 1 ? " Кадастровый номер " + esc(o.cad) : "") + "</b>" +
+            '<button class="main ord" data-offer="' + esc(m.id) + ":" + o.n + '">✅ Да, заказать — ' + rub(st.price) + "</button>" +
             '<button class="link" data-offer-no="' + esc(o.cad) + '">Нет, не мой</button></div>';
         }).join("") : "") +
         "<small>" + esc(m.t) + "</small></div>";
