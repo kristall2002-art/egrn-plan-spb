@@ -522,6 +522,9 @@
 
   function drawOrder(o) {
     var s = o.status, box = $("pay-state"), bottom = $("pay-bottom");
+    // полоса шагов: оплачен или выписка готова — на «Выписке», иначе на «Оплате» (решение KATE 18.12.2026)
+    var bar = document.querySelector("#s-pay .steps");
+    if (bar) { bar.setAttribute("data-active", s === "paid" || s === "delivered" ? 3 : 2); drawSteps(); }
     o = Object.assign({}, o, { where: o.where_plain || o.where });
     var app = o.method === "app";  // заказ «в приложении»: выписка — на этом экране
     var steps = [["Адрес принят", "done"],
