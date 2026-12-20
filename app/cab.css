@@ -67,3 +67,23 @@ table.wk td { padding: 8px 4px; border-bottom: 1px solid #f0f2f4; }
 .story summary { color: var(--teal-d); font-weight: 600; cursor: pointer; padding: 4px 0; }
 .story ol { margin: 6px 0 0; padding-left: 22px; }
 .story li { margin: 0 0 7px; color: #4b5560; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
+/* Заказ полоской цвета состояния (Сергей через KATE 20.12.2026): свёрнут — имя, статус, что происходит; по нажатию — всё.
+   Тона мягкие: фон светлый, полоса слева насыщеннее; в тёмной теме телефона фон темнеет, полоса и значок остаются цветными */
+.ccard.fold { padding: 9px 12px 10px; margin-bottom: 7px; border-left: 6px solid #c2c8ce; border-radius: 14px; box-shadow: none;
+  cursor: pointer; }
+.ccard.fold .ctop b { font-size: 16px; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ccard.fold .cline { margin-top: 3px; font-size: 14px; line-height: 1.35; }
+.ccard.fold .cmore { display: none; }
+.ccard.fold.open .cmore { display: block; }
+.chev { flex: 0 0 auto; font-style: normal; font-size: 20px; line-height: 1; color: var(--grey); transition: transform .15s; }
+.ccard.fold.open .chev { transform: rotate(90deg); }
+.ccard.fold.t-yel { background: #fff6cf; border-color: #efdb8e; border-left-color: #e0b53a; }
+.ccard.fold.t-amb { background: #ffe7ba; border-color: #eec06a; border-left-color: #dc8f14; }
+.ccard.fold.t-grn { background: #e5f5eb; border-color: #bde3cb; border-left-color: #4bb27a; }
+.ccard.fold.t-red { background: #ffe4dc; border-color: #efb4a2; border-left-color: #d2532f; }
+.ccard.fold.t-gry { background: #f4f6f8; border-color: var(--line); border-left-color: #b9c0c7; }
+.badge.yel { background: #f7e6a2; color: #634b00; }
+.badge.amb { background: #fde0a6; color: #663c00; }
+.badge.grn { background: #c9ebd6; color: #17613a; }
+.badge.gry { background: #eceff2; color: var(--grey); }
+.ccard.fold .badge.red { background: #f6c3b2; color: #82290f; }

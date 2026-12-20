@@ -4,7 +4,7 @@
   "use strict";
   var E = window.__egrn;
   if (!E) return;
-  var st = { tab: "orders", data: null, conv: null, mode: null, busy: false };
+  var st = { tab: "orders", data: null, conv: null, mode: null, busy: false, open: {} };
   var PF = { tg: "Telegram", max: "MAX" };
   var BOT = E.TG ? "https://t.me/egrn_plan_spb_bot" : "https://max.ru/id780453702801_2_bot";
   function $(id) { return document.getElementById(id); }
@@ -53,6 +53,8 @@
     if (c.clients) parts.push(c.clients + " " + plural(c.clients, "клиент ждёт", "клиента ждут", "клиентов ждут") + " ответа");
     if (c.checks) parts.push(c.checks + " " + plural(c.checks, "адрес", "адреса", "адресов") + " на проверке");
     if (c.paid) parts.push(c.paid + " " + plural(c.paid, "заказ оплачен", "заказа оплачены", "заказов оплачены") + " и не " + (c.paid === 1 ? "выдан" : "выданы"));
+    var stuck = d.paid.filter(function (o) { return tone(o) === "red"; }).length;
+    if (stuck) parts.push("из них " + stuck + " " + plural(stuck, "застрял", "застряли", "застряли"));
     if (c.takes) parts.push(c.takes + " " + plural(c.takes, "выписка забрана", "выписки забраны", "выписок забрано") + " и не " + (c.takes === 1 ? "отправлена" : "отправлены"));
     var w = $("cab-wait");
     w.innerHTML = parts.length ? "⚠️ <b>Ждут вас:</b> " + esc(parts.join(", ")) : "✅ Сейчас никто не ждёт";
@@ -70,18 +72,35 @@
     return '<button class="act ' + (cls || "") + '"' + a + ">" + label + "</button>";
   }
 
+  function cardLines(lines) {
+    return lines.filter(Boolean).map(function (l) { return l.indexOf("<details") === 0 ? l : '<p class="cline">' + l + "</p>"; }).join("");
+  }
   function card(title, badge, badgeCls, lines, buttons) {
     return '<div class="ccard"><div class="ctop"><b>' + esc(title) + "</b>" +
-      (badge ? '<span class="badge ' + (badgeCls || "") + '">' + esc(badge) + "</span>" : "") + "</div>" +
-      lines.filter(Boolean).map(function (l) { return l.indexOf("<details") === 0 ? l : '<p class="cline">' + l + "</p>"; }).join("") +
+      (badge ? '<span class="badge ' + (badgeCls || "") + '">' + esc(badge) + "</span>" : "") + "</div>" + cardLines(lines) +
       (buttons.length ? '<div class="cbtns">' + buttons.join("") + "</div>" : "") + "</div>";
+  }
+  // Заказ узкой полоской цвета его состояния: имя, статус и что происходит; адрес, номер, «Как было» и кнопки — по нажатию
+  // (Сергей через KATE 20.12.2026: «чтобы я больше видел заказов… не крутить эту карусель долго»)
+  function fold(key, tone, title, badge, lead, lines, buttons) {
+    return '<div class="ccard fold t-' + tone + (st.open[key] ? " open" : "") + '" data-k="' + esc(key) + '">' +
+      '<div class="ctop"><b>' + esc(title) + '</b><span class="badge ' + tone + '">' + esc(badge) + '</span><i class="chev">›</i></div>' +
+      cardLines(lead.map(function (l) { return l && '<span class="lead">' + l + "</span>"; })) +
+      '<div class="cmore">' + cardLines(lines) + (buttons.length ? '<div class="cbtns">' + buttons.join("") + "</div>" : "") + "</div></div>";
+  }
+  // Цвет заказа: оплачен и в работе — жёлтый, застрял (дольше обычного или выписка не дошла) — красный, ждёт оплаты —
+  // янтарный, выдан — зелёный, отменён или в архиве — серый (Сергей через KATE 20.12.2026)
+  function tone(o) {
+    if (o.paid) return o.stuck || (o.card && o.card.code === "failed") ? "red" : "yel";
+    return o.status === "delivered" ? "grn" : o.status === "awaiting_payment" && !o.archived ? "amb" : "gry";
   }
 
   // Итог первой строкой и ход заказа по порядку — как на карточке заказа в чате (order_card.py; Сергей 13.12.2026)
   function verdict(o) {
     if (!o.card) return "";
     var c = { ok: "ok", yes: "ok", done: "ok", sent: "info", came: "info", "new": "info" }[o.card.code] || "need";
-    return '<b class="vd ' + c + '">' + esc(o.card.verdict) + "</b>";
+    var v = o.stuck ? o.card.verdict.replace(/\s*Делать ничего не нужно\.?/, "") : o.card.verdict;  // застрял — нужно
+    return '<b class="vd ' + c + '">' + esc(v) + "</b>";
   }
   function story(o) {
     var s = (o.card && o.card.story) || [];
@@ -109,7 +128,7 @@
          '<span class="muted">' + esc(x.when) + "</span>"],
         x.order ? [btn("📨 Отправить заказчику", { a: "deliver", tid: x.tid }, "go"), btn("✏️ Текст", { a: "deliver_text", tid: x.tid })] : []));
     });
-    d.paid.forEach(function (o) {
+    d.paid.slice().sort(function (a, b) { return (tone(a) === "red" ? 0 : 1) - (tone(b) === "red" ? 0 : 1); }).forEach(function (o) {
       var sent = Object.keys(o.dina || {});
       var b = [];
       if (!o.take) {
@@ -117,10 +136,10 @@
         b.push(btn("✏️ Поправить", { a: "dina_edit", oid: o.oid }));
       }
       if (o.uid) b.push(btn("💬", { a: "conv", pf: o.pf, cid: o.uid, name: o.name }, "sq"));
-      h.push(card(o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), "оплачен", "green",
-        [verdict(o), esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created),
-         o.card ? "" : sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено",
-         story(o)],
+      h.push(fold(o.oid, tone(o), o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), o.stuck ? "не выдан " + o.waited_h + " ч" : "оплачен",
+        [o.stuck ? '<b class="vd need">⏰ Оплачен ' + o.waited_h + " ч назад — дольше обычного</b>" : "",
+         verdict(o) || (sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено")],
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created), story(o)],
         b));
     });
     if (!h.length) h.push('<p class="muted">Ничего не ждёт.</p>');
@@ -128,9 +147,9 @@
     var rest = d.orders.filter(function (o) { return !o.paid; });
     if (!rest.length) h.push('<p class="muted">Других заказов нет.</p>');
     rest.forEach(function (o) {
-      var cls = o.status === "delivered" ? "green" : o.status === "awaiting_payment" ? "grey" : "red";
-      h.push(card(o.name || "Клиент", o.status_text, cls,
-        [o.status === "awaiting_payment" ? verdict(o) : "", esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), story(o)],
+      var t = tone(o);
+      h.push(fold(o.oid, t, o.name || "Клиент", o.status_text, [t === "grn" || t === "amb" ? verdict(o) : ""],
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), story(o)],
         o.uid ? [btn("💬 Переписка", { a: "conv", pf: o.pf, cid: o.uid, name: o.name })] : []));
     });
     return h.join("");
@@ -249,7 +268,15 @@
 
   document.addEventListener("click", function (e) {
     var t = e.target.closest("button");
-    if (!t) return;
+    if (!t) {  // нажатие на свёрнутый заказ — раскрыть или свернуть; «Как было» и ссылки внутри живут сами
+      var f = e.target.closest(".ccard.fold");
+      if (f && !e.target.closest("details, a, input, textarea")) {
+        var k = f.getAttribute("data-k");
+        st.open[k] = !st.open[k];
+        f.classList.toggle("open", st.open[k]);
+      }
+      return;
+    }
     var v;
     if ((v = t.getAttribute("data-adm"))) { mode(v); return; }
     if ((v = t.getAttribute("data-tab"))) { st.tab = v; if (st.data) draw(); return; }
