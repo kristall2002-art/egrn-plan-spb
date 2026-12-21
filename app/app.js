@@ -273,7 +273,7 @@
     st.chatN = n;
     st.msgs = list || [];
     box.innerHTML = n ? list.map(function (m) {
-      return '<div class="msg ' + (m.dir === "in" ? "in" : "out") + '">' + esc(m.text) +
+      return '<div class="msg ' + (m.dir === "in" ? "in" : "out") + '">' + (m.dir === "in" ? esc(m.text) : linkify(m.text)) +
         (m.links ? m.links.map(function (f, i) {  // файл сообщения — скачать (инструкция, файл нашего ответа)
           return '<button class="link f" data-mf="' + esc(m.id) + ":" + i + '">📎 ' + esc(f.name) + "</button>";
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
@@ -328,6 +328,15 @@
   }
 
   function esc(s) { var x = document.createElement("div"); x.textContent = s == null ? "" : String(s); return x.innerHTML; }
+  // ссылка в нашем сообщении в «Переписке» — нажимается и открывается как «Оплатить» (Сергей через KATE 21.12.2026, «Да»,
+  // ссылка СБП Татьяне): клиент не копирует её руками
+  function linkify(s) {
+    return esc(s).replace(/https:\/\/[^\s<>"']+/g, function (u) {
+      var tail = (u.match(/[.,;:!?)»]+$/) || [""])[0];
+      u = u.slice(0, u.length - tail.length);
+      return '<a class="link" href="#" data-link="' + u + '">' + u + "</a>" + tail;
+    });
+  }
 
   function confirmScreen(d) {
     var r = $("result");
