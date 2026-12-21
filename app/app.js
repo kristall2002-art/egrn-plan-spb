@@ -279,6 +279,9 @@
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
         (m.oid && m.dir === "out" && ["late", "delivery", "answer"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
         (m.kind === "auto_order" ? '<button class="main ord" data-go="home">Заказать выписку</button>' : "") +
+        // «не получается оплатить» — прямая оплата заказа по СБП мимо страницы ЮKassa (pay_help.py, Сергей через KATE 21.12.2026)
+        (m.kind === "sbp" && m.url && m.dir === "out" ? '<button class="sbp" data-link="' + esc(m.url) + '">' +
+          '<img src="sbp.svg" alt="СБП">Оплатить по СБП</button>' : "") +
         // наш ответ с кадастровым номером — «Это ваш объект?» и заказ по нему сразу (Сергей через KATE 18.12.2026)
         (m.offer && m.dir === "out" ? m.offer.map(function (o) {
           // номер — только когда кнопок несколько (дом и участок): одна — номер уже в тексте сообщения

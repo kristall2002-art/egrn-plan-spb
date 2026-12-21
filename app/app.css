@@ -164,6 +164,8 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .msg .f { display: block; font-size: 13px; color: var(--teal-d); }
 .msg a.link { color: var(--teal-d); text-decoration: underline; font-weight: 600; word-break: break-all; }
 .msg button { margin-top: 6px; }
+.msg button.sbp { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 10px 14px; background: #fff; border: 1.5px solid #1d1d1f; border-radius: 12px; font: inherit; font-size: 15.5px; font-weight: 700; color: #1d1d1f; }
+.msg button.sbp img { height: 30px; width: auto; }
 .chat-bottom textarea { width: 100%; box-sizing: border-box; }
 .chat-row { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; margin-top: 6px; }
 
