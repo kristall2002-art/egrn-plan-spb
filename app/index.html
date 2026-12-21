@@ -73,6 +73,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <section id="s-confirm" class="screen hidden">
   <div class="steps" data-active="1"></div>
   <div id="result" class="result"></div>
+  <div class="botchat-slot"></div>
   <h2>Куда прислать выписку</h2>
   <label class="radio on" data-delivery="max"><i></i><span><b id="dl-chat-t">В чат с ботом в <span class="pf-name">MAX</span></b><small id="dl-chat-s">придёт сюда, в этот чат</small></span></label>
   <label class="radio" data-delivery="email"><i></i><span><b>На Email</b><small>PDF на почту</small></span></label>
@@ -136,6 +137,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <h2>Уточним адрес вручную</h2>
     <p id="handoff-text" class="pre"></p>
   </div>
+  <div class="botchat-slot"></div>
   <div class="spacer"></div>
   <div class="bottom">
     <button class="main" data-chat="">💬 Открыть переписку</button>
@@ -148,6 +150,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="steps" data-active="1"></div>
   <div class="result ok"><b class="t">🔎 Проверили адрес в Росреестре</b><p id="choice-head" class="pre"></p></div>
   <div id="choice-list"></div>
+  <div class="botchat-slot"></div>
   <div class="spacer"></div>
   <div class="bottom"><button class="ghost" data-go="address">✏️ Адрес неверный — ввести другой</button></div>
 </section>
@@ -156,6 +159,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <section id="s-chat" class="screen hidden">
   <h2 class="chat-h">💬 Переписка с нами</h2>
   <p id="chat-sub" class="muted">Напишите вопрос или пришлите файл — ответим здесь.</p>
+  <div class="botchat-slot"></div>
   <div id="chat-list" class="chat"></div>
   <div class="spacer"></div>
   <div class="bottom chat-bottom">
@@ -255,7 +259,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=29"></script>
+<script src="app.js?v=30"></script>
 <script src="cab.js?v=6"></script>
 </body>
 </html>
