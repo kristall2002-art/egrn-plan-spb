@@ -122,6 +122,12 @@
         [x.question ? "«" + esc(x.question) + "»" : "", '<span class="muted">' + PF[x.pf] + " · с " + esc(x.wait_since) + "</span>"],
         [btn("💬 Ответить", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, "go")]));
     });
+    (d.no_order || []).forEach(function (x) {  // клиент без заказа — сразу здесь, с перепиской (22.12.2026)
+      h.push(card(x.name || ("Клиент " + x.cid), "без заказа", "grey",
+        [x.last_in ? "«" + esc(x.last_in) + "»" : '<span class="muted">только кнопки</span>',
+         '<span class="muted">' + PF[x.pf] + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
+        [btn("💬 Переписка", { a: "conv", pf: x.pf, cid: x.cid, name: x.name })]));
+    });
     d.takes.forEach(function (x) {
       h.push(card(x.name + (x.cad ? " " + x.cad : ""), x.sending ? "отправляется" : "выписка забрана", "teal",
         [esc(x.address || ""), x.order ? "Заказ №" + esc(x.order) + ": " + esc(x.order_address) : "Заказ не найден — отнесите к заказу в чате с ботом",
@@ -169,7 +175,7 @@
   function tile(v, l) { return '<div class="tile"><b>' + esc(v) + "</b><span>" + esc(l) + "</span></div>"; }
 
   function clients(list) {
-    if (!list.length) return '<p class="muted">За неделю никто не писал.</p>';
+    if (!list.length) return '<p class="muted">За месяц никто не писал.</p>';
     return list.map(function (x) {
       return card(x.name || ("Клиент " + x.cid), x.waiting ? "ждёт ответа" : PF[x.pf], x.waiting ? "amber" : "grey",
         [x.last_in ? "«" + esc(x.last_in) + "»" : '<span class="muted">только кнопки</span>',
@@ -189,7 +195,7 @@
     E.show("conv");
     E.api("cab/conv", { pf: pf, cid: +cid }).then(function (d) {
       var s = d.steps || [];
-      $("conv-list").innerHTML = s.length ? s.slice(-60).map(function (x) {
+      $("conv-list").innerHTML = s.length ? s.map(function (x) {
         return '<div class="msg ' + esc(x.kind) + '"><span class="mt">' + (ICON[x.kind] || "•") + " " + esc(x.t) + "</span>" + esc(x.text) +
           (x.links || []).map(function (f) {  // файл переписки приложения — скачать, как у клиента (11.12.2026)
             return '<br><button class="link f" data-cf="' + esc(f.path) + '" data-cn="' + esc(f.save || f.name) + '">📎 ' + esc(f.name) + "</button>";
