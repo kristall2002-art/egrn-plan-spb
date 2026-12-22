@@ -55,6 +55,9 @@
   var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
              history: [], poll: null, payUrl: null, payOid: null, payAt: 0, payUsed: false, guide: "simple" };
 
+  // состояние заказа словами — на баннере главного экрана и в «Моих заказах»
+  var ORDER_STATE = { awaiting_payment: "ждёт оплату", paid: "оплачен, выписка в работе", delivered: "выписка готова" };
+
   function $(id) { return document.getElementById(id); }
   function kindOf(k) { for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === k) return KINDS[i]; return KINDS[0]; }
   function rub(n) { return n + " ₽"; }
@@ -155,7 +158,7 @@
       var b = $("order-banner");
       if (d.order) {
         st.order = d.order;
-        var s = { awaiting_payment: "ждёт оплату", paid: "оплачен, выписка в работе", delivered: "выписка отправлена" }[d.order.status] || "";
+        var s = ORDER_STATE[d.order.status] || "";
         var ready = (d.order.files || []).length > 0;
         if (ready) s = "выписка готова, скачайте её здесь";
         b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + (d.order.chat_gone && !ready ? '<br>⚠️ ' + esc(GONE_SHORT) : "") +
@@ -164,11 +167,35 @@
         $("open-order").onclick = function () { openOrder(d.order); };
         if ((d.order.chat_gone || ready) && d.order.status === "paid") openOrder(d.order);  // чат закрыт или выписка готова — сразу экран заказа
       } else b.classList.add("hidden");
+      st.orders = d.orders || [];
+      st.bannerOid = d.order ? d.order.oid : "";
+      drawMyOrders();
       $("msgs-banner").classList.toggle("hidden", !(d.unseen > 0));  // нам ответили — переписка (заход 2)
       if (!again && d.start === "chat") chatOpen("");  // «Открыть приложение» из уведомления «Вам ответили»
       if (!again && d.start === "order" && d.order) openOrder(d.order);  // вернулся после оплаты ЮKassa — экран заказа
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
+  }
+
+  // «Мои заказы»: кнопка на главном — когда есть заказ сверх того, что на баннере; экран заказа — по нажатию
+  // (KATE 22.12.2026: Артём Токарев заказал шесть выписок подряд, а на главном виден только последний заказ)
+  function drawMyOrders() {
+    var list = st.orders || [];
+    $("my-orders").classList.toggle("hidden", !list.length || (list.length === 1 && list[0].oid === st.bannerOid));
+    $("my-orders-n").textContent = list.length;
+    $("orders-list").innerHTML = list.map(function (o) {
+      return '<button class="gbtn ord" data-order="' + esc(o.oid) + '"><span>' + esc(o.address) + "<small>№" + esc(o.short) +
+        " от " + esc(o.date) + " — " + esc(ORDER_STATE[o.status] || "") + "</small></span><em>Открыть</em></button>";
+    }).join("") || '<p class="muted">Заказов пока нет.</p>';
+  }
+
+  // «Заказать на другой адрес»: сразу ввод адреса — вид объекта, способ доставки и почта, введённые в этот раз, остаются
+  function orderAgain() {
+    stopPoll();
+    st.asked = 0; st.job = null; st.payUrl = null;
+    $("addr").value = ""; $("ask").classList.add("hidden");
+    drawAddress(); show("address");
+    try { $("addr").focus(); } catch (e) {}
   }
 
   // ── адрес ──
@@ -625,7 +652,8 @@
     }
     box.innerHTML = head + chatBox() + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
-    }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>';
+    }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>' +
+      '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {
@@ -839,7 +867,8 @@
       var big = $("doc-pages").classList.toggle("big");
       t.textContent = big ? "🔍 Мельче" : "🔍 Крупнее"; return;
     }
-    if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } show(v); return; }
+    if (t.hasAttribute("data-again")) { orderAgain(); return; }
+    if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } if (v === "orders") drawMyOrders(); show(v); return; }
   });
   $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };
   $("check").onclick = sendAddress;

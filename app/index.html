@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=16">
+<link rel="stylesheet" href="app.css?v=17">
 <link rel="stylesheet" href="cab.css?v=4">
 </head>
 <body>
@@ -29,6 +29,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР. Срок — от нескольких часов до двух дней.</p>
   </div>
   <div id="order-banner" class="banner hidden"></div>
+  <button class="gbtn hidden" id="my-orders" data-go="orders"><span>📋 Мои заказы</span><em id="my-orders-n"></em></button>
   <div id="msgs-banner" class="banner hidden"><b>📩 Вам ответили</b><br><button class="link" data-chat="">Открыть переписку</button></div>
   <div class="steps" data-active="0"></div>
   <h2>На какой объект нужна выписка?</h2>
@@ -173,6 +174,14 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   </div>
 </section>
 
+<!-- 6а. Мои заказы: все заказы клиента, экран заказа — по нажатию (KATE 22.12.2026) -->
+<section id="s-orders" class="screen hidden">
+  <h2>📋 Мои заказы</h2>
+  <div id="orders-list"></div>
+  <div class="spacer"></div>
+  <div class="bottom"><button class="main" data-again="1">➕ Заказать выписку на другой адрес</button></div>
+</section>
+
 <!-- 7. Регион, где выписку не получить -->
 <section id="s-refused" class="screen hidden">
   <div class="center">
@@ -259,7 +268,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 <script src="cab.js?v=6"></script>
 </body>
 </html>
