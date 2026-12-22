@@ -167,6 +167,7 @@
         $("open-order").onclick = function () { openOrder(d.order); };
         if ((d.order.chat_gone || ready) && d.order.status === "paid") openOrder(d.order);  // чат закрыт или выписка готова — сразу экран заказа
       } else b.classList.add("hidden");
+      keptMail(d.mail);
       st.orders = d.orders || [];
       st.bannerOid = d.order ? d.order.oid : "";
       drawMyOrders();
@@ -187,6 +188,22 @@
       return '<button class="gbtn ord" data-order="' + esc(o.oid) + '"><span>' + esc(o.address) + "<small>№" + esc(o.short) +
         " от " + esc(o.date) + " — " + esc(ORDER_STATE[o.status] || "") + "</small></span><em>Открыть</em></button>";
     }).join("") || '<p class="muted">Заказов пока нет.</p>';
+  }
+
+  // «Запомнить почту для следующих заказов» — по отдельному согласию (тексты «Анализа», KATE 22.12.2026): галочка по
+  // умолчанию не отмечена; запомненная почта — сразу в поле, галочка стоит; сняли галочку или стёрли почту — отзыв,
+  // сервер удаляет почту сразу
+  function keptMail(mail) {
+    if (!mail || st.keptMail === mail) return;
+    st.keptMail = mail;
+    if (!$("email").value) $("email").value = mail;
+    if (!$("backup").value) $("backup").value = mail;
+    $("keep-mail").checked = true;
+  }
+  function forgetMail() {
+    if (!st.keptMail) return;
+    st.keptMail = "";
+    api("press", { what: "mail_forget" }).then(function () { toast("Почту больше не храним."); }).catch(function () {});
   }
 
   // «Заказать на другой адрес»: сразу ввод адреса — вид объекта, способ доставки и почта, введённые в этот раз, остаются
@@ -408,7 +425,9 @@
   function makeOrder() {
     $("order").disabled = true;
     var mail = (st.delivery === "email" ? $("email") : $("backup")).value.trim();
-    api("order", { job: st.job, delivery: st.delivery, email: mail }).then(function (d) {
+    var remember = $("keep-mail").checked && !!mail;
+    api("order", { job: st.job, delivery: st.delivery, email: mail, remember: remember }).then(function (d) {
+      if (remember) st.keptMail = mail; else st.keptMail = "";
       $("order").disabled = false;
       var err = $("confirm-err");
       if (d.status === "write") {
@@ -799,7 +818,8 @@
   // названием, почта — просто текстом, ссылки на ботов — средствами самого мессенджера.
   function law(key) {
     var box = $("law-body");
-    $("law-title").textContent = key === "offerta" ? "Договор-оферта" : "Политика обработки персональных данных";
+    $("law-title").textContent = key === "offerta" ? "Договор-оферта" : key === "soglasie-pochta" ? "Согласие на хранение почты" :
+      "Политика обработки персональных данных";
     box.innerHTML = '<p class="muted">Загружаю…</p>';
     st.law = key;
     show("law");
@@ -809,7 +829,7 @@
       Array.prototype.forEach.call(src.querySelectorAll(".back-link, script, style"), function (x) { x.remove(); });
       Array.prototype.forEach.call(src.querySelectorAll("[id]"), function (x) { x.removeAttribute("id"); });
       Array.prototype.forEach.call(src.querySelectorAll("a"), function (a) {
-        var h = a.getAttribute("href") || "", m = h.match(/^(offerta|politika)\.html/);
+        var h = a.getAttribute("href") || "", m = h.match(/^(offerta|politika|soglasie-pochta)\.html/);
         if (m) { a.setAttribute("href", "#"); a.setAttribute("data-law", m[1]); }
         else if (/^https:\/\/(t\.me|max\.ru)\//.test(h)) { a.setAttribute("href", "#"); a.removeAttribute("target"); a.setAttribute("data-link", h); }
         else a.replaceWith(/github\.io/.test(h) ? "«Выписка из ЕГРН»" : a.textContent);
@@ -872,6 +892,10 @@
   });
   $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };
   $("check").onclick = sendAddress;
+  $("keep-mail").onchange = function () { if (!this.checked) forgetMail(); };
+  ["email", "backup"].forEach(function (id) {
+    $(id).addEventListener("change", function () { if (st.keptMail && !$("email").value.trim() && !$("backup").value.trim()) { $("keep-mail").checked = false; forgetMail(); } });
+  });
   $("order").onclick = makeOrder;
   $("fix").onclick = function () { api("press", { what: "fix" }).catch(function () {}); st.asked = 0; show("address"); };
   $("pay").onclick = pay;

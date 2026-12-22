@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=17">
+<link rel="stylesheet" href="app.css?v=18">
 <link rel="stylesheet" href="cab.css?v=4">
 </head>
 <body>
@@ -86,6 +86,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <p class="hint" id="backup-hint">Чек придёт на неё сразу после оплаты. Если чат с ботом будет недоступен — пришлём туда и выписку.</p>
     <p class="hint" id="keep-chat">⚠️ Не удаляйте чат с ботом, пока не получите выписку: иначе мы не сможем её прислать.</p>
   </div>
+  <label class="keep" id="keep-box"><input type="checkbox" id="keep-mail"><span>Запомнить почту для следующих заказов. Подставим её сами, стереть или сменить можно в любой момент. <a href="#" data-law="soglasie-pochta">Согласие на хранение почты</a></span></label>
   <p class="consent">Нажимая «Заказать», вы принимаете <a href="#" data-law="offerta">договор-оферту</a>.
     Как мы обрабатываем данные — в <a href="#" data-law="politika">Политике обработки персональных данных</a>.</p>
   <p id="confirm-err" class="err hidden"></p>
@@ -268,7 +269,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=33"></script>
+<script src="app.js?v=34"></script>
 <script src="cab.js?v=7"></script>
 </body>
 </html>
