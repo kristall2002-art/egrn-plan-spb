@@ -98,7 +98,7 @@
     var prev = st.history.pop() || "home";
     if (prev === "checking") prev = "address";
     show(prev, true);
-    if (prev === "pay" && st.order) pollOrder();  // вернулись из переписки к заказу — статус снова следим
+    if (prev === "pay" && st.order) pollOrder(true);  // вернулись из переписки к заказу — статус снова следим
   }
 
   function drawSteps() {
@@ -689,10 +689,13 @@
     bindConfirm(o);
   }
 
-  function pollOrder() {
+  // Статус заказа — раз в 20 с и только пока экран заказа открыт и на виду: каждый запрос занимает посредника на хостинге
+  // (решение KATE 22.12.2026, было раз в 5 с); вернулся в приложение или к заказу — сразу свежий статус.
+  function pollOrder(now) {
     stopPoll();
     if (!st.order || ["delivered", "canceled", "expired", "mismatch"].indexOf(st.order.status) >= 0) return;
     st.poll = setTimeout(function () {
+      if (document.hidden || $("s-pay").classList.contains("hidden")) { st.poll = null; return; }
       api("status", { oid: st.order.oid }).then(function (d) {
         if (d.order) {
           var changed = d.order.status !== st.order.status || !!d.order.chat_gone !== !!st.order.chat_gone ||
@@ -706,8 +709,11 @@
         }
         pollOrder();
       }).catch(function () { pollOrder(); });
-    }, 5000);
+    }, now ? 0 : 20000);
   }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && st.order && !$("s-pay").classList.contains("hidden")) pollOrder(true);
+  });
 
   function press(what, oid) {  // нажатие с файлом — в ход заказа у Сергея: какой заказ и какой телефон
     api("press", { what: what, oid: oid || "", plat: (W && W.platform) || "" }).catch(function () {});
