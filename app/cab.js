@@ -95,6 +95,9 @@
     return o.status === "delivered" ? "grn" : o.status === "awaiting_payment" && !o.archived ? "amb" : "gry";
   }
 
+  // Адрес коротко — в свёрнутой карточке: заказы одного клиента различаются (KATE 22.12.2026, шесть «Артём Токарев»)
+  function place(o) { return o.place ? "🏠 " + esc(o.place) : ""; }
+
   // Итог первой строкой и ход заказа по порядку — как на карточке заказа в чате (order_card.py; Сергей 13.12.2026)
   function verdict(o) {
     if (!o.card) return "";
@@ -143,7 +146,7 @@
       }
       if (o.uid) b.push(btn("💬", { a: "conv", pf: o.pf, cid: o.uid, name: o.name }, "sq"));
       h.push(fold(o.oid, tone(o), o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), o.stuck ? "не выдан " + o.waited_h + " ч" : "оплачен",
-        [o.stuck ? '<b class="vd need">⏰ Оплачен ' + o.waited_h + " ч назад — дольше обычного</b>" : "",
+        [place(o), o.stuck ? '<b class="vd need">⏰ Оплачен ' + o.waited_h + " ч назад — дольше обычного</b>" : "",
          verdict(o) || (sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено")],
         [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created), story(o)],
         b));
@@ -154,7 +157,7 @@
     if (!rest.length) h.push('<p class="muted">Других заказов нет.</p>');
     rest.forEach(function (o) {
       var t = tone(o);
-      h.push(fold(o.oid, t, o.name || "Клиент", o.status_text, [t === "grn" || t === "amb" ? verdict(o) : ""],
+      h.push(fold(o.oid, t, o.name || "Клиент", o.status_text, [place(o), t === "grn" || t === "amb" ? verdict(o) : ""],
         [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), story(o)],
         o.uid ? [btn("💬 Переписка", { a: "conv", pf: o.pf, cid: o.uid, name: o.name })] : []));
     });
