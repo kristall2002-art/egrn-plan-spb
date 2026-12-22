@@ -338,16 +338,25 @@
     window.scrollTo(0, document.body.scrollHeight);
   }
 
+  // Новые сообщения — раз в 15 с и только пока экран чата открыт и на виду: каждый запрос занимает посредника на хостинге
+  // (решение Проектирования 22.12.2026, было раз в 5 с); вернулся в чат или отправил своё — свежая проверка сразу.
+  function chatNext() {
+    if (!$("s-chat").classList.contains("hidden")) st.chatPoll = setTimeout(function () {
+      st.chatPoll = null;
+      if (!document.hidden) loadMsgs(true);
+    }, 15000);
+  }
   function loadMsgs(poll) {
     if (st.chatPoll) { clearTimeout(st.chatPoll); st.chatPoll = null; }
     api("msgs", { poll: !!poll }).then(function (d) {
       if (d.msgs) drawMsgs(d.msgs);
       setNoChat(d.no_chat);
-      if (!$("s-chat").classList.contains("hidden")) st.chatPoll = setTimeout(function () { loadMsgs(true); }, 5000);
-    }).catch(function () {
-      if (!$("s-chat").classList.contains("hidden")) st.chatPoll = setTimeout(function () { loadMsgs(true); }, 8000);
-    });
+      chatNext();
+    }).catch(chatNext);
   }
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && !$("s-chat").classList.contains("hidden")) loadMsgs(true);
+  });
 
   function sendMsg() {
     var text = $("chat-text").value.trim(), file = $("chat-input").files[0];
