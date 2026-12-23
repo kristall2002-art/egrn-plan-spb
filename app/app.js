@@ -525,9 +525,7 @@
       '<div id="dl-note" class="dlnote hidden"></div>' + gbtn('data-open="' + pdf + '"', "📄 Открыть выписку");
     return '<div class="result ok" id="dl-box">' + save + (pdf < 0 ? '<div id="dl-note" class="dlnote hidden"></div>' : "") +
       gbtn('id="dl-chat"', "💬 Прислать в чат " + (TG ? "Telegram" : "MAX")) + '<div id="dl-chat-note" class="dlnote hidden"></div>' + more +
-      mailBox(o) +
-      '<div id="dl-mail-form" class="hidden"><input type="email" id="dl-mail-to" inputmode="email" autocomplete="email" placeholder="name@mail.ru">' +
-      '<button class="main" id="dl-mail-go" style="margin-top:8px">Отправить письмо</button></div><div id="dl-mail-note" class="dlnote hidden"></div>' +
+      '<div id="dl-mail-area">' + mailBox(o) + '</div><div id="dl-mail-note" class="dlnote hidden"></div>' +
       "<small>В архиве та же выписка с электронной подписью Росреестра, он нужен для ведомств.</small></div>";
   }
 
@@ -536,11 +534,17 @@
   function mailLine(m) {
     return "📧 Уже отправлено на почту <b>" + esc(m.to) + "</b>" + (m.at ? " " + esc(m.at) : "") + ". Не видно — посмотрите «Спам».";
   }
+  // Письмо вернулось (bounce_watch.py) — «не дошло» и сразу ввод адреса (решение KATE 23.12.2026)
   function mailBox(o) {
-    if (!o.mail) return gbtn('id="dl-mail"', "✉️ Отправить на почту");
-    return '<div id="dl-mail-sent" class="dlnote good">' + mailLine(o.mail) + "</div>" +
+    var form = '<div id="dl-mail-form"' + (o.mail && o.mail.bounced ? "" : ' class="hidden"') + '><input type="email" id="dl-mail-to" ' +
+      'inputmode="email" autocomplete="email" placeholder="name@mail.ru"><button class="main" id="dl-mail-go" style="margin-top:8px">' +
+      "Отправить письмо</button></div>";
+    if (!o.mail) return gbtn('id="dl-mail"', "✉️ Отправить на почту") + form;
+    if (o.mail.bounced) return '<div class="dlnote bad">⚠️ Письмо на <b>' + esc(o.mail.to) + "</b>" + (o.mail.at ? " " + esc(o.mail.at) : "") +
+      " не дошло — проверьте адрес и введите верный:</div>" + form;
+    return '<div class="dlnote good">' + mailLine(o.mail) + "</div>" +
       gbtn('id="dl-mail-again"', "✉️ Отправить на почту ещё раз") +
-      '<button class="link" id="dl-mail" style="margin-top:6px">На другую почту</button>';
+      '<button class="link" id="dl-mail" style="margin-top:6px">На другую почту</button>' + form;
   }
 
   function note(id, html, kind) {
@@ -603,7 +607,6 @@
   }
 
   function bindFiles(o) {
-    var form = $("dl-mail-form");
     if (!$("dl-box")) return;
     $("dl-box").onclick = function (e) {
       var t = e.target.closest("button");
@@ -612,17 +615,20 @@
       else if (t.hasAttribute("data-forward")) forward(o, "dl-chat-note");
     };
     $("dl-chat").onclick = function () { toChat(o, "dl-chat-note"); };
-    $("dl-mail").onclick = function () { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) $("dl-mail-to").focus(); };
+    bindMail(o);
+  }
+  function bindMail(o) {
+    var form = $("dl-mail-form");
     var send = function (b, args) {
       b.disabled = true; note("dl-mail-note", "⏳ Отправляем письмо…");
       api("mail", args).then(function (d) {
         b.disabled = false;
         note("dl-mail-note", (d.status === "ok" ? "✅ " : "") + esc(d.text || "Письмо сейчас не ушло. Попробуйте ещё раз или напишите нам."), d.status === "ok" ? "good" : "bad");
-        if (d.status !== "ok") return;
-        form.classList.add("hidden");
-        if (d.mail) { o.mail = d.mail; if ($("dl-mail-sent")) $("dl-mail-sent").innerHTML = mailLine(d.mail); }
+        if (d.status !== "ok" || !d.mail) return;
+        o.mail = d.mail; $("dl-mail-area").innerHTML = mailBox(o); bindMail(o);
       }).catch(function () { b.disabled = false; note("dl-mail-note", "Нет связи. Попробуйте ещё раз.", "bad"); });
     };
+    if ($("dl-mail")) $("dl-mail").onclick = function () { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) $("dl-mail-to").focus(); };
     if ($("dl-mail-again")) $("dl-mail-again").onclick = function () { send($("dl-mail-again"), { oid: o.oid, again: 1 }); };
     $("dl-mail-go").onclick = function () {
       var to = $("dl-mail-to").value.trim();
@@ -766,7 +772,7 @@
       if (!again) { say("✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(name) + "</b>" + (how ? "<br>" + how : ""), "good"); return; }
       say("📂 <b>Этот файл уже у вас в телефоне</b> — скачан и в прошлый раз. " + place + ":<br><b>" + esc(name) + "</b>" +
         (how ? "<br>" + how : "") + (oid ? "<br>Прочитать выписку можно и здесь — кнопка «Открыть выписку». " +
-        (st.order && st.order.mail ? "Она и на вашей почте — письмо " + esc(st.order.mail.at || "уже ушло") + "." : "Или пришлём её на почту — кнопка ниже.") : ""), "loud");
+        (st.order && st.order.mail && !st.order.mail.bounced ? "Она и на вашей почте — письмо " + esc(st.order.mail.at || "уже ушло") + "." : "Или пришлём её на почту — кнопка ниже.") : ""), "loud");
     };
     var fail = function () {
       press("dl_fail", oid);
