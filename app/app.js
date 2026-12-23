@@ -525,10 +525,22 @@
       '<div id="dl-note" class="dlnote hidden"></div>' + gbtn('data-open="' + pdf + '"', "📄 Открыть выписку");
     return '<div class="result ok" id="dl-box">' + save + (pdf < 0 ? '<div id="dl-note" class="dlnote hidden"></div>' : "") +
       gbtn('id="dl-chat"', "💬 Прислать в чат " + (TG ? "Telegram" : "MAX")) + '<div id="dl-chat-note" class="dlnote hidden"></div>' + more +
-      gbtn('id="dl-mail"', "✉️ Прислать на почту") +
+      mailBox(o) +
       '<div id="dl-mail-form" class="hidden"><input type="email" id="dl-mail-to" inputmode="email" autocomplete="email" placeholder="name@mail.ru">' +
       '<button class="main" id="dl-mail-go" style="margin-top:8px">Отправить письмо</button></div><div id="dl-mail-note" class="dlnote hidden"></div>' +
       "<small>В архиве та же выписка с электронной подписью Росреестра, он нужен для ведомств.</small></div>";
+  }
+
+  // Почта: письмо уже уходило — видно, куда и когда, и «Отправить на почту ещё раз» одним нажатием на ту же почту;
+  // не уходило — «Отправить на почту» с вводом адреса (Сергей через KATE 23.12.2026, Людмила)
+  function mailLine(m) {
+    return "📧 Уже отправлено на почту <b>" + esc(m.to) + "</b>" + (m.at ? " " + esc(m.at) : "") + ". Не видно — посмотрите «Спам».";
+  }
+  function mailBox(o) {
+    if (!o.mail) return gbtn('id="dl-mail"', "✉️ Отправить на почту");
+    return '<div id="dl-mail-sent" class="dlnote good">' + mailLine(o.mail) + "</div>" +
+      gbtn('id="dl-mail-again"', "✉️ Отправить на почту ещё раз") +
+      '<button class="link" id="dl-mail" style="margin-top:6px">На другую почту</button>';
   }
 
   function note(id, html, kind) {
@@ -601,15 +613,21 @@
     };
     $("dl-chat").onclick = function () { toChat(o, "dl-chat-note"); };
     $("dl-mail").onclick = function () { form.classList.toggle("hidden"); if (!form.classList.contains("hidden")) $("dl-mail-to").focus(); };
-    $("dl-mail-go").onclick = function () {
-      var b = $("dl-mail-go"), to = $("dl-mail-to").value.trim();
-      if (!to) { $("dl-mail-to").focus(); return; }
+    var send = function (b, args) {
       b.disabled = true; note("dl-mail-note", "⏳ Отправляем письмо…");
-      api("mail", { oid: o.oid, email: to }).then(function (d) {
+      api("mail", args).then(function (d) {
         b.disabled = false;
         note("dl-mail-note", (d.status === "ok" ? "✅ " : "") + esc(d.text || "Письмо сейчас не ушло. Попробуйте ещё раз или напишите нам."), d.status === "ok" ? "good" : "bad");
-        if (d.status === "ok") form.classList.add("hidden");
+        if (d.status !== "ok") return;
+        form.classList.add("hidden");
+        if (d.mail) { o.mail = d.mail; if ($("dl-mail-sent")) $("dl-mail-sent").innerHTML = mailLine(d.mail); }
       }).catch(function () { b.disabled = false; note("dl-mail-note", "Нет связи. Попробуйте ещё раз.", "bad"); });
+    };
+    if ($("dl-mail-again")) $("dl-mail-again").onclick = function () { send($("dl-mail-again"), { oid: o.oid, again: 1 }); };
+    $("dl-mail-go").onclick = function () {
+      var to = $("dl-mail-to").value.trim();
+      if (!to) { $("dl-mail-to").focus(); return; }
+      send($("dl-mail-go"), { oid: o.oid, email: to });
     };
   }
   // Плашка «Получать ответы и готовую выписку в чат MAX» (Сергей через KATE 21.12.2026, «Да»): в MAX бот не может первым
@@ -737,7 +755,19 @@
     var t0 = Date.now(), mob = W && (W.platform === "ios" || /^android/.test(W.platform || ""));
     var say = function (html, kind) { if (noteId && $(noteId)) note(noteId, html, kind); else if (html) toast(html.replace(/<[^>]+>/g, " "), 6000); };
     var place = W && W.platform === "ios" ? "Он сохранён в телефоне, ищите его в приложении «Файлы»" : mob ? "Он в «Загрузках» телефона" : "Он в папке «Загрузки»";
-    var done = function () { say("✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(name) + "</b>", "good"); };
+    // Где искать — по телефону; второе скачивание того же файла за 15 минут — человек, похоже, не нашёл первый:
+    // подсказка крупнее и с выходами — открыть здесь, получить письмом (Сергей через KATE 23.12.2026, Людмила)
+    var how = W && W.platform === "ios" ? "Откройте приложение «Файлы» и найдите файл по названию." :
+      mob ? "Откройте приложение «Файлы» или «Мои файлы» → «Загрузки»." : "";
+    var key = "dl:" + (oid || "") + ":" + name, prev = 0;
+    try { prev = +localStorage.getItem(key) || 0; localStorage.setItem(key, String(t0)); } catch (e) {}
+    var again = prev && t0 - prev < 15 * 60000;
+    var done = function () {
+      if (!again) { say("✅ <b>Файл скачан.</b> " + place + ":<br><b>" + esc(name) + "</b>" + (how ? "<br>" + how : ""), "good"); return; }
+      say("📂 <b>Этот файл уже у вас в телефоне</b> — скачан и в прошлый раз. " + place + ":<br><b>" + esc(name) + "</b>" +
+        (how ? "<br>" + how : "") + (oid ? "<br>Прочитать выписку можно и здесь — кнопка «Открыть выписку». " +
+        (st.order && st.order.mail ? "Она и на вашей почте — письмо " + esc(st.order.mail.at || "уже ушло") + "." : "Или пришлём её на почту — кнопка ниже.") : ""), "loud");
+    };
     var fail = function () {
       press("dl_fail", oid);
       say("Телефон не скачал файл. " + (oid ? "Нажмите «Открыть выписку» или «Прислать в чат»." : "Попробуйте ещё раз."), "bad");

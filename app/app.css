@@ -181,6 +181,7 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .dlnote { margin: 8px 0 2px; padding: 9px 11px; border-radius: 11px; background: #fff; border: 1px solid var(--line); color: var(--ink);
   font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
 .dlnote.good { border-color: var(--green); } .dlnote.bad { border-color: var(--red-b); }
+.dlnote.loud { border: 2px solid #e0a100; background: #fff8e1; font-size: 15px; }
 .dlnote button.link { display: block; margin-top: 7px; text-align: left; }
 #s-doc .bottom .dlnote { margin: 0 0 9px; }
 #s-doc .ghost { padding: 9px; }
