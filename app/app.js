@@ -207,8 +207,8 @@
   function drawUnf(u) {
     var b = $("unf-banner");
     if (!u) { b.classList.add("hidden"); return; }
-    b.innerHTML = "<b>📝 Заказ не закончен</b><br>" + (u.case === "order" ? "Заказ №" + esc(u.short) + " не оплачен, выписка не в работе." :
-      "Адрес найден, заказ не оформлен — выписка не в работе.") + "<small>" + esc(u.address) + "</small>" +
+    b.innerHTML = "<b>📝 Заказ не закончен</b><br>" + (u.case === "order" ? "Заказ №" + esc(u.short) + " пока не оплачен,<br>выписка ещё не в работе." :
+      "Заказ ещё не оформлен,<br>выписка пока не в работе.") + "<small>" + esc(u.address) + "</small>" +
       '<button class="main" id="unf-go">Продолжить</button>';
     b.classList.remove("hidden");
     $("unf-go").onclick = function () { continueOrder($("unf-go")); };
