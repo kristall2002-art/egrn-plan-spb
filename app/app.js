@@ -402,6 +402,8 @@
 
   function drawMsgs(list) {
     var box = $("chat-list"), n = (list || []).length;
+    var wrote = (list || []).some(function (m) { return m.dir === "in"; });
+    document.querySelector("#s-chat .chat-notify").classList.toggle("hidden", !wrote);  // плашка — после первого вопроса
     if (n === st.chatN && n) return;
     st.chatN = n;
     st.msgs = list || [];
