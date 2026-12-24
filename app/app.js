@@ -136,7 +136,8 @@
   function hello(again) {
     if (!INIT && !PREVIEW) { show("auth", true); return; }
     if (PREVIEW) $("preview-note").classList.remove("hidden");
-    api("hello", { again: !!again }).then(function (d) {
+    var pw = payWait();
+    api("hello", { again: !!again, paywait: pw ? pw.oid : "" }).then(function (d) {
       st.price = d.price || 500;
       // только приложение (Сергей через Проектирование 11.12.2026): выписка — здесь, на экране заказа; без «чата с ботом»
       st.appOnly = !!d.app_only;
@@ -176,8 +177,11 @@
       st.bannerOid = d.order ? d.order.oid : "";
       drawMyOrders();
       $("msgs-banner").classList.toggle("hidden", !(d.unseen > 0));  // нам ответили — переписка (заход 2)
-      if (!again && d.start === "chat") chatOpen("");  // «Открыть приложение» из уведомления «Вам ответили»
-      if (!again && d.start === "order" && d.order) openOrder(d.order);  // вернулся после оплаты ЮKassa — экран заказа
+      if (!again && d.start === "chat") chatOpen(d.chat_oid || "");  // «Написать в приложении» из чата — переписка заказа
+      if (!again && d.start === "order" && d.order) openOrder(d.order);  // вернулся после оплаты ЮKassa или кнопка из чата
+      else if (d.order && pw && pw.oid === d.order.oid) {  // вернулся с оплаты, а открылось не с той кнопки (Оксана 24.12)
+        if (d.order.status === "paid") { payWait(null); openOrder(d.order); } else if (d.order.status === "awaiting_payment") pollHome(0);
+      }
       if (window.__egrn && window.__egrn.onHello) window.__egrn.onHello(d);  // кабинет админа (cab.js)
     }).catch(function () {});
   }
@@ -406,7 +410,7 @@
         (m.links ? m.links.map(function (f, i) {  // файл сообщения — скачать (инструкция, файл нашего ответа)
           return '<button class="link f" data-mf="' + esc(m.id) + ":" + i + '">📎 ' + esc(f.name) + "</button>";
         }) : (m.files || []).map(function (f) { return '<span class="f">📎 ' + esc(f) + "</span>"; })).join("") +
-        (m.oid && m.dir === "out" && ["late", "delivery", "answer"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
+        (m.oid && m.dir === "out" && ["late", "delivery", "answer", "paid", "auto"].indexOf(m.kind) >= 0 ? '<button class="link" data-order="' + esc(m.oid) + '">Открыть заказ</button>' : "") +
         (m.kind === "auto_order" ? '<button class="main ord" data-go="home">Заказать выписку</button>' : "") +
         // «не получается оплатить» — прямая оплата заказа по СБП мимо страницы ЮKassa (pay_help.py, Сергей через KATE 21.12.2026)
         (m.kind === "sbp" && m.url && m.dir === "out" ? '<button class="sbp" data-link="' + esc(m.url) + '">' +
@@ -757,6 +761,14 @@
     openLink(url);
   }
 
+  function orderMsgs(o) {  // переписка по заказу — прямо в карточке, вся — по «Вопрос по заказу»
+    if (!o.msgs || !o.msgs.length) return "";
+    return '<h2>Переписка по заказу</h2><div class="chat omsgs">' + o.msgs.map(function (m) {
+      return '<div class="msg ' + (m.dir === "in" ? "in" : "out") + '">' + (m.dir === "in" ? esc(m.text) : linkify(m.text)) +
+        "<small>" + esc(m.t) + "</small></div>";
+    }).join("") + "</div>";
+  }
+
   function drawOrder(o) {
     var s = o.status, box = $("pay-state"), bottom = $("pay-bottom");
     // полоса шагов: оплачен или выписка готова — на «Выписке», иначе на «Оплате» (решение KATE 18.12.2026)
@@ -779,7 +791,9 @@
       head = filesBox(o) + objectBox(o);
       steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
-      head = '<div class="result ok"><b class="t">✅ Оплата получена — готовим выписку</b><small>' + (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране. Загляните сюда — обычно от нескольких часов до двух дней." :
+      head = '<div class="result ok big"><b class="t">✅ Оплата получена, заказ в работе</b><small>Заказ №' + esc(o.short) +
+        (o.since ? ", оплачен " + esc(o.since) : "") + ". Срок — от нескольких часов до двух дней, в зависимости от работы Росреестра. " +
+        (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране." :
         "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
         goneBox(o) + (o.confirm ? confirmBox(o) : objectBox(o));
     } else if (s === "delivered") {
@@ -789,7 +803,7 @@
       head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» ниже — сделаем новую ссылку на этот же заказ.</small></div>';
       steps[1][0] = "Оплата — новая ссылка по кнопке ниже";
     }
-    box.innerHTML = head + chatBox() + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
+    box.innerHTML = head + chatBox() + orderMsgs(o) + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>' +
       againBtn(o) + '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
@@ -814,12 +828,37 @@
 
   // Статус заказа — раз в 20 с и только пока экран заказа открыт и на виду: каждый запрос занимает посредника на хостинге
   // (решение KATE 22.12.2026, было раз в 5 с); вернулся в приложение или к заказу — сразу свежий статус.
+  // Ушёл на оплату — 10 минут ждём её: статус раз в 3 с и сразу у ЮKassa, на экране заказа и на главном; оплатил — сразу
+  // экран заказа с «Оплата получена» (Сергей через KATE и Проектирование 24.12.2026, 639b97b4: Оксана вернулась с
+  // оплаты за 2 с до того, как бот её увидел, и экран так и остался «ждёт оплату»)
+  function payWait(v) {
+    try {
+      if (v === null) { localStorage.removeItem("egrn_paywait"); return null; }
+      if (v) { localStorage.setItem("egrn_paywait", JSON.stringify(v)); return v; }
+      var x = JSON.parse(localStorage.getItem("egrn_paywait") || "null");
+      return x && Date.now() - x.at < 10 * 60000 ? x : null;
+    } catch (e) { return null; }
+  }
+  function pollHome(n) {
+    clearTimeout(st.homePoll);
+    var pw = payWait();
+    if (!pw || n > 200) return;
+    st.homePoll = setTimeout(function () {
+      if (document.hidden || $("s-home").classList.contains("hidden")) { st.homePoll = null; return; }
+      api("status", { oid: pw.oid, fresh: 1 }).then(function (d) {
+        if (d.order && d.order.status === "paid") { payWait(null); openOrder(d.order); return; }
+        pollHome(n + 1);
+      }).catch(function () { pollHome(n + 1); });
+    }, n ? 3000 : 0);
+  }
   function pollOrder(now) {
     stopPoll();
     if (!st.order || ["delivered", "canceled", "expired", "mismatch"].indexOf(st.order.status) >= 0) return;
+    var pw = payWait(), fast = pw && pw.oid === st.order.oid && st.order.status === "awaiting_payment";
     st.poll = setTimeout(function () {
       if (document.hidden || $("s-pay").classList.contains("hidden")) { st.poll = null; return; }
-      api("status", { oid: st.order.oid }).then(function (d) {
+      api("status", { oid: st.order.oid, fresh: fast ? 1 : 0 }).then(function (d) {
+        if (d.order && d.order.status === "paid" && fast) payWait(null);
         if (d.order) {
           var changed = d.order.status !== st.order.status || !!d.order.chat_gone !== !!st.order.chat_gone ||
             !!d.order.no_chat !== !!st.order.no_chat ||
@@ -832,10 +871,11 @@
         }
         pollOrder();
       }).catch(function () { pollOrder(); });
-    }, now ? 0 : 20000);
+    }, now ? 0 : fast ? 3000 : 20000);
   }
   document.addEventListener("visibilitychange", function () {
     if (!document.hidden && st.order && !$("s-pay").classList.contains("hidden")) pollOrder(true);
+    if (!document.hidden && !$("s-home").classList.contains("hidden") && payWait()) pollHome(0);
   });
 
   function press(what, oid) {  // нажатие с файлом — в ход заказа у Сергея: какой заказ и какой телефон
@@ -910,7 +950,7 @@
   }
 
   function pay() {
-    var go = function (url) { api("press", { what: "pay" }).catch(function () {}); openLink(url); };
+    var go = function (url) { api("press", { what: "pay" }).catch(function () {}); payWait({ oid: st.order.oid, at: Date.now() }); openLink(url); };
     var o = st.order;
     if (!o || !o.oid) { toast("Введите адрес ещё раз — сделаем заказ."); return; }
     var mine = st.payUrl && st.payOid === o.oid && o.status === "awaiting_payment", age = Date.now() - st.payAt;

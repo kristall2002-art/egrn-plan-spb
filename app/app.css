@@ -207,3 +207,8 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .msg button.ord { width: 100%; margin: 10px 0 4px; }
 .msg .offer { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(0,0,0,.1); white-space: normal; }
 .msg .offer b { display: block; font-size: 14px; }
+
+/* Карточка заказа: оплата получена — крупно, переписка по заказу (639b97b4) */
+.result.big b.t { font-size: 18px; }
+.result.big small { font-size: 14px; color: #31423a; }
+.omsgs { margin-bottom: 4px; }
