@@ -141,8 +141,6 @@
       st.price = d.price || 500;
       // только приложение (Сергей через Проектирование 11.12.2026): выписка — здесь, на экране заказа; без «чата с ботом»
       st.appOnly = !!d.app_only;
-      st.notifyUrl = d.notify_url || "";
-      setNoChat(d.no_chat);
       if (st.appOnly) {
         $("dl-chat-t").textContent = "Здесь, в приложении";
         $("dl-chat-s").textContent = "скачаете её на экране заказа";
@@ -163,7 +161,7 @@
         var s = ORDER_STATE[d.order.status] || "";
         var ready = (d.order.files || []).length > 0;
         if (ready) s = "выписка готова, скачайте её здесь";
-        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + (d.order.chat_gone && !ready ? '<br>⚠️ ' + esc(GONE_SHORT) : "") +
+        b.innerHTML = "<b>Заказ №" + d.order.short + "</b> — " + s + "" +
           '<br><button class="link" id="open-order">Открыть заказ</button>';
         b.classList.remove("hidden");
         $("open-order").onclick = function () { openOrder(d.order); };
@@ -402,8 +400,6 @@
 
   function drawMsgs(list) {
     var box = $("chat-list"), n = (list || []).length;
-    var wrote = (list || []).some(function (m) { return m.dir === "in"; });
-    document.querySelector("#s-chat .chat-notify").classList.toggle("hidden", !wrote);  // плашка — после первого вопроса
     if (n === st.chatN && n) return;
     st.chatN = n;
     st.msgs = list || [];
@@ -441,7 +437,6 @@
     if (st.chatPoll) { clearTimeout(st.chatPoll); st.chatPoll = null; }
     api("msgs", { poll: !!poll }).then(function (d) {
       if (d.msgs) drawMsgs(d.msgs);
-      setNoChat(d.no_chat);
       chatNext();
     }).catch(chatNext);
   }
@@ -560,7 +555,6 @@
 
   // Чат с ботом клиент удалил — бот ему не пишет; объект из Росреестра — на экране заказа (Сергей через
   // Проектирование 09.12.2026, клиентка Ирина: «чтобы она в приложении всё видела»)
-  var GONE_SHORT = "Чат с ботом у вас закрыт — бот не может прислать вам выписку.";
   function objectBox(o) {
     var x = o.object;
     if (!x || !x.cad) return "";
@@ -592,12 +586,6 @@
         });
       };
     });
-  }
-  function goneBox(o) {
-    if (!o.chat_gone || chatBox()) return "";
-    return '<div class="result wait"><b class="t">⚠️ ' + esc(GONE_SHORT) + "</b><small>Откройте чат с ботом и нажмите «Начать» — " +
-      "туда придёт выписка. Потом можно вернуться сюда.</small>" +
-      '<button class="main" id="open-chat" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
   }
   // Выписка готова (09.12.2026). Главная кнопка — скачать; «Открыть» — страницами прямо здесь, без браузера и чужого адреса
   // на экране; «Прислать в чат» — файлом от бота, там его открывают и пересылают (Сергей через KATE 14.12.2026, 9d2606e1)
@@ -729,30 +717,8 @@
       send($("dl-mail-go"), { oid: o.oid, email: to });
     };
   }
-  // Плашка «Получать ответы и готовую выписку в чат MAX» (Сергей через KATE 21.12.2026, «Да»): в MAX бот не может первым
-  // написать тому, кто сам его не запускал, а из канала приложение открывается без чата с ботом. Кнопка открывает чат
-  // с ботом (?start=notify), там клиент жмёт «Начать» — и бот присылает уведомления. Есть ли чат, знает сервер (no_chat).
-  function chatBox() {
-    if (TG || !st.noChat || !st.notifyUrl) return "";
-    return '<div class="result wait botchat"><b class="t">🔔 Получать ответы и готовую выписку в чат MAX</b>' +
-      "<small>Откройте чат с ботом и нажмите «Начать». Тогда бот напишет вам, когда мы ответим или выписка будет готова.</small>" +
-      '<button class="main" data-notify="1" style="margin-top:10px">💬 Открыть чат с ботом</button></div>';
-  }
-  function drawChatBoxes() {
-    var html = chatBox();
-    Array.prototype.forEach.call(document.querySelectorAll(".botchat-slot"), function (el) { el.innerHTML = html; });
-  }
-  function setNoChat(v) {
-    if (v === undefined || !!v === !!st.noChat) return;
-    st.noChat = !!v;
-    drawChatBoxes();
-    if (st.order && !$("s-pay").classList.contains("hidden")) drawOrder(st.order);
-  }
-  // вернулся из чата с ботом — нажал ли «Начать», спросить у сервера
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden || !st.noChat || TG) return;
-    api("hello", { again: true }).then(function (d) { setNoChat(d.no_chat); }).catch(function () {});
-  });
+  // Плашки «Получать ответы в чат MAX» и «Чат с ботом закрыт — откройте его» убраны: вся переписка и выписка — только в
+  // приложении, из него в чат не зовём (решение KATE 24.12.2026 по слову Сергея, Людмила MAX 114836309; 2fad05f9)
 
   function openChat(url, what) {
     api("press", { what: what || "chat" }).catch(function () {});
@@ -797,7 +763,7 @@
         (o.since ? ", оплачен " + esc(o.since) : "") + ". Срок — от нескольких часов до двух дней, в зависимости от работы Росреестра. " +
         (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране." :
         "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
-        goneBox(o) + (o.confirm ? confirmBox(o) : objectBox(o));
+        (o.confirm ? confirmBox(o) : objectBox(o));
     } else if (s === "delivered") {
       head = '<div class="result ok"><b class="t">' + (app ? "📎 Выписка готова" : "📎 Выписка отправлена") + "</b><small>" + (app ? "Скачайте её ниже" : "Она " + (o.where.indexOf("почту") >= 0 ? "на почте: " + esc(o.where.replace("на почту ", "")) : "в чате с ботом")) + ". Прочитайте её внимательно.</small></div>" +
         filesBox(o) + objectBox(o);
@@ -805,7 +771,7 @@
       head = '<div class="result wait"><b class="t">⌛ Ссылка на оплату истекла</b><small>Деньги не списаны. Нажмите «Оплатить» ниже — сделаем новую ссылку на этот же заказ.</small></div>';
       steps[1][0] = "Оплата — новая ссылка по кнопке ниже";
     }
-    box.innerHTML = head + chatBox() + orderMsgs(o) + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
+    box.innerHTML = head + orderMsgs(o) + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>' +
       againBtn(o) + '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
@@ -813,7 +779,6 @@
       box.insertAdjacentHTML("beforeend", '<button class="link cancel-order" id="cancel-order">Отменить заказ</button>');
     if ($("cancel-order")) $("cancel-order").onclick = function () { cancelOrder(o); };
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
-    if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {
       b.onclick = function () {
         var view = b.hasAttribute("data-open"), n = +b.getAttribute(view ? "data-open" : "data-dl"), x = (o.files || [])[n];
@@ -868,7 +833,6 @@
             JSON.stringify(d.order.confirm || null) !== JSON.stringify(st.order.confirm || null) ||
             (d.order.files || []).length !== (st.order.files || []).length;
           st.order = d.order;
-          st.noChat = !!d.order.no_chat; drawChatBoxes();
           if (changed) drawOrder(d.order);
         }
         pollOrder();
@@ -1040,7 +1004,6 @@
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
     if ((v = t.getAttribute("data-link"))) { e.preventDefault(); botLink(v); return; }
     if ((v = t.getAttribute("data-law"))) { e.preventDefault(); law(v); return; }
-    if (t.hasAttribute("data-notify")) { openChat(st.notifyUrl, "notify"); return; }
     if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
     if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
     if ((v = t.getAttribute("data-offer"))) { offerPick(v, t); return; }
