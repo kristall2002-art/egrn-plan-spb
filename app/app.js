@@ -170,6 +170,8 @@
       } else b.classList.add("hidden");
       keptMail(d.mail);
       if (d.repeat && !again) homeForm(d.repeat, d.kind);
+      drawUnf(d.unfinished);
+      if (!again && d.start === "unf" && d.unfinished) continueOrder();  // кнопка напоминания в Telegram — сразу к заказу
       st.orders = d.orders || [];
       st.bannerOid = d.order ? d.order.oid : "";
       drawMyOrders();
@@ -198,6 +200,48 @@
   function kindPicker(on) {  // «Изменить» вид на главном повторного клиента — сетка видов там же
     ["kinds-h", "kinds"].forEach(function (id) { $(id).classList.toggle("hidden", !on); });
     $("s-home").querySelector(".steps").classList.add("hidden");
+  }
+
+  // «Заказ не закончен» вверху главного: адрес найден, а заказ не оформлен, или заказ не оплачен; «Продолжить» — сразу экран
+  // этого заказа, не «Переписка» (решение KATE 24.12.2026, доска #36). Оплатил или отменил — сервер плашку не присылает.
+  function drawUnf(u) {
+    var b = $("unf-banner");
+    if (!u) { b.classList.add("hidden"); return; }
+    b.innerHTML = "<b>📝 Заказ не закончен</b><br>" + (u.case === "order" ? "Заказ №" + esc(u.short) + " не оплачен, выписка не в работе." :
+      "Адрес найден, заказ не оформлен — выписка не в работе.") + "<small>" + esc(u.address) + "</small>" +
+      '<button class="main" id="unf-go">Продолжить</button>';
+    b.classList.remove("hidden");
+    $("unf-go").onclick = function () { continueOrder($("unf-go")); };
+  }
+  function continueOrder(btn) {
+    stopPoll();
+    if (btn) btn.disabled = true;
+    api("continue", {}).then(function (d) {
+      if (btn) btn.disabled = false;
+      if (d.status === "order" && d.order) { openOrder(d.order); return; }
+      if (d.job) {
+        st.asked = 0; st.job = d.job; st.payUrl = null; st.againFrom = "";
+        if (d.kind && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
+        if (d.status === "checking") { $("checking-addr").textContent = d.address; show("checking"); }
+        pollCheck(d); return;
+      }
+      $("unf-banner").classList.add("hidden");
+      toast("Этот заказ уже не ждёт — введите адрес.");
+    }).catch(function (e) { if (btn) btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+  // «Отменить заказ» на экране неоплаченного: в напоминании сказано «оплатить или отменить его можно в приложении»
+  function cancelOrder(o) {
+    $("sheet-text").textContent = "Отменить заказ №" + o.short + "? Выписку заказывать не будем, деньги не списаны.";
+    $("sheet-yes").textContent = "Отменить заказ"; $("sheet-no").textContent = "Не отменять";
+    $("sheet").classList.remove("hidden");
+    $("sheet-no").onclick = function () { $("sheet").classList.add("hidden"); };
+    $("sheet-yes").onclick = function () {
+      $("sheet").classList.add("hidden");
+      api("cancel", { oid: o.oid }).then(function (d) {
+        if (d.status !== "canceled") { toast("Этот заказ уже не отменить."); return; }
+        toast("Заказ отменён."); stopPoll(); show("home", true); hello(true);
+      }).catch(function (e) { if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+    };
   }
 
   // «Заказать снова» — свежая выписка на объект выданного заказа: сразу подтверждение, без ввода адреса (решение KATE #31)
@@ -749,6 +793,9 @@
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>' +
       againBtn(o) + '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
+    if (["awaiting_payment", "expired", "canceled"].indexOf(s) >= 0)
+      box.insertAdjacentHTML("beforeend", '<button class="link cancel-order" id="cancel-order">Отменить заказ</button>');
+    if ($("cancel-order")) $("cancel-order").onclick = function () { cancelOrder(o); };
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {

@@ -139,6 +139,11 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .gbtn.again { margin: -2px 0 10px; border-style: dashed; }
 .gbtn.again small { display: block; font-weight: 500; font-size: 12.5px; color: var(--grey); margin-top: 2px; }
 #home-new { margin-top: 12px; }
+/* «Заказ не закончен» (решение KATE 24.12.2026, доска #36) */
+.banner.unf { border-color: #d98a1f; background: #fff6e8; }
+.banner.unf small { display: block; color: var(--grey); margin-top: 4px; }
+.banner.unf .main { width: 100%; }
+.cancel-order { display: block; margin: 14px auto 0; color: var(--grey); }
 #s-home .bottom { padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
 #s-home button.main { padding: 12px; }
 @media (max-height: 700px) {

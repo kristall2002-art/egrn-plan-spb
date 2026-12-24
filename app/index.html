@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=19">
+<link rel="stylesheet" href="app.css?v=20">
 <link rel="stylesheet" href="cab.css?v=4">
 </head>
 <body>
@@ -28,6 +28,8 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <div class="hero-top"><h1>Выписка из ЕГРН</h1><b id="price">500 ₽</b></div>
     <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР. Срок — от нескольких часов до двух дней.</p>
   </div>
+  <!-- незаконченный заказ: «Продолжить» — сразу экран этого заказа (решение KATE 24.12.2026, доска #36) -->
+  <div id="unf-banner" class="banner unf hidden"></div>
   <div id="order-banner" class="banner hidden"></div>
   <button class="gbtn hidden" id="my-orders" data-go="orders"><span>📋 Мои заказы</span><em id="my-orders-n"></em></button>
   <div id="msgs-banner" class="banner hidden"><b>📩 Вам ответили</b><br><button class="link" data-chat="">Открыть переписку</button></div>
@@ -274,7 +276,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=38"></script>
+<script src="app.js?v=39"></script>
 <script src="cab.js?v=8"></script>
 </body>
 </html>
