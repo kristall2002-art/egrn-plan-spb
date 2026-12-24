@@ -212,3 +212,4 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .result.big b.t { font-size: 18px; }
 .result.big small { font-size: 14px; color: #31423a; }
 .omsgs { margin-bottom: 4px; }
+.msg button.link[data-order] { display: block; margin-top: 6px; text-align: left; }
