@@ -98,6 +98,12 @@
   // Адрес коротко — в свёрнутой карточке: заказы одного клиента различаются (KATE 22.12.2026, шесть «Артём Токарев»)
   function place(o) { return o.place ? "🏠 " + esc(o.place) : ""; }
 
+  // Новый или повторный — по человеку, как на карточке в чате (Сергей через KATE и Проектирование 24.12.2026): в свёрнутой —
+  // коротко, «🆕 Новый клиент» или «🔁 Повторный, заказ №3»; прошлые заказы, брошенные и другие аккаунты — по нажатию
+  function who(o) { return o.client ? '<span class="muted">' + esc(o.client.split("\n")[0].split(" · ")[0].split(" — ")[0]) + "</span>" : ""; }
+  function whoAll(o) { return o.client ? o.client.split("\n").map(function (l) { return '<span class="muted">' + esc(l) + "</span>"; }).join("<br>") : ""; }
+  function whoShort(x) { return x.client ? " · " + esc(x.client) : ""; }
+
   // Итог первой строкой и ход заказа по порядку — как на карточке заказа в чате (order_card.py; Сергей 13.12.2026)
   function verdict(o) {
     if (!o.card) return "";
@@ -116,19 +122,19 @@
     var h = [];
     d.checks.forEach(function (x) {
       h.push(card(x.name || ("Клиент " + x.cid), "проверить адрес", "amber",
-        [esc(x.address), '<span class="muted">' + PF[x.pf] + " · ждёт с " + esc(x.since) + "</span>"],
+        [esc(x.address), '<span class="muted">' + PF[x.pf] + whoShort(x) + " · ждёт с " + esc(x.since) + "</span>"],
         [btn("✅ Адрес верный", { a: "addr_ok", pf: x.pf, cid: x.cid }, "go"), btn("❌ Нет в Росреестре", { a: "addr_none", pf: x.pf, cid: x.cid }),
          btn("💬", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, "sq")]));
     });
     d.clients_waiting.forEach(function (x) {
       h.push(card(x.name || ("Клиент " + x.cid), "ждёт ответа", "amber",
-        [x.question ? "«" + esc(x.question) + "»" : "", '<span class="muted">' + PF[x.pf] + " · с " + esc(x.wait_since) + "</span>"],
+        [x.question ? "«" + esc(x.question) + "»" : "", '<span class="muted">' + PF[x.pf] + whoShort(x) + " · с " + esc(x.wait_since) + "</span>"],
         [btn("💬 Ответить", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, "go")]));
     });
     (d.no_order || []).forEach(function (x) {  // клиент без заказа — сразу здесь, с перепиской (22.12.2026)
       h.push(card(x.name || ("Клиент " + x.cid), "без заказа", "grey",
         [x.last_in ? "«" + esc(x.last_in) + "»" : '<span class="muted">только кнопки</span>',
-         '<span class="muted">' + PF[x.pf] + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
+         '<span class="muted">' + PF[x.pf] + whoShort(x) + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
         [btn("💬 Переписка", { a: "conv", pf: x.pf, cid: x.cid, name: x.name })]));
     });
     d.takes.forEach(function (x) {
@@ -146,9 +152,9 @@
       }
       if (o.uid) b.push(btn("💬", { a: "conv", pf: o.pf, cid: o.uid, name: o.name }, "sq"));
       h.push(fold(o.oid, tone(o), o.name || (o.kgiop ? "Корзина справок КГИОП" : "Клиент"), o.stuck ? "не выдан " + o.waited_h + " ч" : "оплачен",
-        [place(o), o.stuck ? '<b class="vd need">⏰ Оплачен ' + o.waited_h + " ч назад — дольше обычного</b>" : "",
+        [place(o), who(o), o.stuck ? '<b class="vd need">⏰ Оплачен ' + o.waited_h + " ч назад — дольше обычного</b>" : "",
          verdict(o) || (sent.length ? "📤 Отправлено " + sent.map(function (k) { return (k === "dina" ? "Дине" : "Стасу") + " в " + esc(o.dina[k]); }).join(", ") : "Исполнителю ещё не отправлено")],
-        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created), story(o)],
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + (o.kgiop ? " · корзина КГИОП" : "") + " · " + esc(o.created), whoAll(o), story(o)],
         b));
     });
     if (!h.length) h.push('<p class="muted">Ничего не ждёт.</p>');
@@ -157,8 +163,8 @@
     if (!rest.length) h.push('<p class="muted">Других заказов нет.</p>');
     rest.forEach(function (o) {
       var t = tone(o);
-      h.push(fold(o.oid, t, o.name || "Клиент", o.status_text, [place(o), t === "grn" || t === "amb" ? verdict(o) : ""],
-        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), story(o)],
+      h.push(fold(o.oid, t, o.name || "Клиент", o.status_text, [place(o), who(o), t === "grn" || t === "amb" ? verdict(o) : ""],
+        [esc(o.address), "№" + esc(o.short) + " · " + esc(o.amount) + " ₽ · " + PF[o.pf] + " · " + esc(o.created), whoAll(o), story(o)],
         o.uid ? [btn("💬 Переписка", { a: "conv", pf: o.pf, cid: o.uid, name: o.name })] : []));
     });
     return h.join("");
@@ -182,7 +188,7 @@
     return list.map(function (x) {
       return card(x.name || ("Клиент " + x.cid), x.waiting ? "ждёт ответа" : PF[x.pf], x.waiting ? "amber" : "grey",
         [x.last_in ? "«" + esc(x.last_in) + "»" : '<span class="muted">только кнопки</span>',
-         '<span class="muted">' + PF[x.pf] + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
+         '<span class="muted">' + PF[x.pf] + whoShort(x) + " · " + esc(x.last_text) + " · шагов: " + x.count + "</span>"],
         [btn(x.waiting ? "💬 Ответить" : "💬 Переписка", { a: "conv", pf: x.pf, cid: x.cid, name: x.name }, x.waiting ? "go" : "")]);
     }).join("");
   }
