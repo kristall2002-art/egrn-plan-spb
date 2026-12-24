@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=18">
+<link rel="stylesheet" href="app.css?v=19">
 <link rel="stylesheet" href="cab.css?v=4">
 </head>
 <body>
@@ -31,8 +31,11 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div id="order-banner" class="banner hidden"></div>
   <button class="gbtn hidden" id="my-orders" data-go="orders"><span>📋 Мои заказы</span><em id="my-orders-n"></em></button>
   <div id="msgs-banner" class="banner hidden"><b>📩 Вам ответили</b><br><button class="link" data-chat="">Открыть переписку</button></div>
+  <!-- повторный клиент: «Новая выписка» — поле адреса прямо здесь (app.js homeForm; решение KATE 24.12.2026, #31) -->
+  <h2 id="home-new" class="hidden">Новая выписка</h2>
+  <div id="home-form-slot"></div>
   <div class="steps" data-active="0"></div>
-  <h2>На какой объект нужна выписка?</h2>
+  <h2 id="kinds-h">На какой объект нужна выписка?</h2>
   <div class="kinds" id="kinds"></div>
   <div class="warn">⚠️ <span>У нас — <b class="pv">500 ₽</b>, без ФИО собственника: так по закону. Для информации — да, для нотариуса и банка — нет. С ФИО заказывает сам собственник.</span></div>
   <p class="gcap">Инструкции для Госуслуг:</p>
@@ -46,6 +49,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <!-- 2. Адрес или кадастровый номер -->
 <section id="s-address" class="screen hidden">
   <div class="steps" data-active="1"></div>
+  <div id="addr-form">
   <div class="picked"><span id="picked-kind">🏠 Квартира</span><button class="link" data-go="home">Изменить</button></div>
   <div class="seg" id="seg">
     <button data-mode="address" class="on">Адрес</button>
@@ -55,6 +59,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <textarea id="addr" rows="2" autocomplete="off" spellcheck="false"></textarea>
   <p class="hint" id="addr-hint"></p>
   <div id="ask" class="ask hidden"></div>
+  </div>
   <div class="spacer"></div>
   <div class="bottom"><button class="main" id="check">Проверить адрес</button></div>
 </section>
@@ -269,7 +274,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=37"></script>
+<script src="app.js?v=38"></script>
 <script src="cab.js?v=8"></script>
 </body>
 </html>

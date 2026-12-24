@@ -135,6 +135,10 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .keep { display: flex; gap: 8px; align-items: flex-start; margin: 8px 0 2px; font-size: 13px; line-height: 1.35; color: var(--grey); }
 .keep input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--teal); }
 .ord small { display: block; font-weight: 500; font-size: 12.5px; color: var(--grey); margin-top: 2px; }
+/* «Заказать снова» под выданным заказом (решение KATE 24.12.2026, #31) */
+.gbtn.again { margin: -2px 0 10px; border-style: dashed; }
+.gbtn.again small { display: block; font-weight: 500; font-size: 12.5px; color: var(--grey); margin-top: 2px; }
+#home-new { margin-top: 12px; }
 #s-home .bottom { padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); }
 #s-home button.main { padding: 12px; }
 @media (max-height: 700px) {

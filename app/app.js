@@ -83,6 +83,7 @@
   function stopPoll() { if (st.poll) { clearTimeout(st.poll); st.poll = null; } }
 
   function show(name, noHistory) {
+    if (name === "address" && st.homeForm) name = "home";  // повторный клиент: поле адреса — на главном
     var cur = document.querySelector(".screen:not(.hidden)");
     var curName = cur ? cur.id.slice(2) : null;
     if (!noHistory && curName && curName !== name && ["checking", "auth"].indexOf(curName) < 0) st.history.push(curName);
@@ -168,6 +169,7 @@
         if ((d.order.chat_gone || ready) && d.order.status === "paid") openOrder(d.order);  // чат закрыт или выписка готова — сразу экран заказа
       } else b.classList.add("hidden");
       keptMail(d.mail);
+      if (d.repeat && !again) homeForm(d.repeat, d.kind);
       st.orders = d.orders || [];
       st.bannerOid = d.order ? d.order.oid : "";
       drawMyOrders();
@@ -178,6 +180,44 @@
     }).catch(function () {});
   }
 
+  // Повторный клиент — в этом аккаунте уже был оплаченный заказ (Сергей 24.12.2026, решение KATE #31): главный экран сразу
+  // с полем адреса — «Далее» не нужно; вид объекта — как в прошлом заказе (выбранный в боте за сутки — важнее); «На Email» —
+  // если выписка шла на почту и почту клиент сам попросил запомнить. Новый клиент видит всё как раньше.
+  function homeForm(rep, botKind) {
+    if (st.homeForm) return;
+    st.homeForm = true;
+    if (!botKind && !st.kindPicked && kindOf(rep.kind)[0] === rep.kind) st.kind = rep.kind;
+    $("home-form-slot").appendChild($("addr-form"));
+    $("s-home").querySelector(".bottom").appendChild($("check"));
+    $("to-address").classList.add("hidden");
+    $("home-new").classList.remove("hidden");
+    kindPicker(false);
+    drawKinds(); drawAddress();
+    if (rep.delivery === "email" && st.keptMail) setDelivery("email", true);
+  }
+  function kindPicker(on) {  // «Изменить» вид на главном повторного клиента — сетка видов там же
+    ["kinds-h", "kinds"].forEach(function (id) { $(id).classList.toggle("hidden", !on); });
+    $("s-home").querySelector(".steps").classList.add("hidden");
+  }
+
+  // «Заказать снова» — свежая выписка на объект выданного заказа: сразу подтверждение, без ввода адреса (решение KATE #31)
+  function againOrder(oid, btn) {
+    stopPoll();
+    if (btn) btn.disabled = true;
+    api("again", { oid: oid }).then(function (d) {
+      if (btn) btn.disabled = false;
+      if (!d.job) { toast("Этот заказ не получилось повторить — введите адрес."); show("address"); return; }
+      st.asked = 0; st.job = d.job; st.payUrl = null; st.againFrom = d.from || "";
+      if (d.kind && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
+      if (d.status === "checking") { $("checking-addr").textContent = d.address; show("checking"); }
+      pollCheck(d);
+    }).catch(function (e) { if (btn) btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+  function againBtn(o) {
+    return o.again ? '<button class="gbtn again" data-again-oid="' + esc(o.oid) + '"><span>🔁 Заказать снова<small>свежая выписка на этот объект</small></span><em>' +
+      rub(st.price) + "</em></button>" : "";
+  }
+
   // «Мои заказы»: кнопка на главном — когда есть заказ сверх того, что на баннере; экран заказа — по нажатию
   // (KATE 22.12.2026: Артём Токарев заказал шесть выписок подряд, а на главном виден только последний заказ)
   function drawMyOrders() {
@@ -186,7 +226,7 @@
     $("my-orders-n").textContent = list.length;
     $("orders-list").innerHTML = list.map(function (o) {
       return '<button class="gbtn ord" data-order="' + esc(o.oid) + '"><span>' + esc(o.address) + "<small>№" + esc(o.short) +
-        " от " + esc(o.date) + " — " + esc(ORDER_STATE[o.status] || "") + "</small></span><em>Открыть</em></button>";
+        " от " + esc(o.date) + " — " + esc(ORDER_STATE[o.status] || "") + "</small></span><em>Открыть</em></button>" + againBtn(o);
     }).join("") || '<p class="muted">Заказов пока нет.</p>';
   }
 
@@ -217,6 +257,7 @@
 
   // ── адрес ──
   function sendAddress() {
+    st.againFrom = "";
     var text = $("addr").value.trim();
     if (!text) { $("addr").focus(); return; }
     $("check").disabled = true;
@@ -399,7 +440,8 @@
     if (d.status === "found") {
       var o = d.object || {};
       r.className = "result ok";
-      r.innerHTML = '<b class="t">✅ Нашли в Росреестре</b><div class="addr">' + esc(o.address || d.address) + "</div>" +
+      r.innerHTML = '<b class="t">' + (st.againFrom ? "✅ Объект из вашего заказа от " + esc(st.againFrom) : "✅ Нашли в Росреестре") +
+        '</b><div class="addr">' + esc(o.address || d.address) + "</div>" +
         (o.cad ? "<small>Кадастровый номер " + esc(o.cad) + "</small>" : "") +
         (o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "") +
         (o.plot && o.plot.cad ? "<small>И участок под домом: " + esc(o.plot.cad) + (o.plot.area ? ", " + esc(o.plot.area) + " м²" : "") + "</small>" : "");
@@ -408,11 +450,12 @@
       r.innerHTML = '<b class="t">📝 Адрес принят</b><div class="addr">' + esc(d.address) + "</div><small>" + esc(d.text || "") + "</small>";
     }
     $("confirm-err").classList.add("hidden");
+    $("fix").textContent = st.againFrom ? "Другой адрес" : "Исправить адрес";
     $("order").textContent = "Заказать — " + rub(d.price || st.price);  // «Дом и участок» — две выписки
     show("confirm");
   }
 
-  function setDelivery(v) {
+  function setDelivery(v, noFocus) {
     st.delivery = v;
     Array.prototype.forEach.call(document.querySelectorAll(".radio"), function (el) {
       el.classList.toggle("on", el.getAttribute("data-delivery") === v);
@@ -420,7 +463,7 @@
     $("email").classList.toggle("hidden", v !== "email");
     $("email-hint").classList.toggle("hidden", v !== "email");  // почта доставки — она же для чека, второй раз не вводить
     $("backup-box").classList.toggle("hidden", v === "email");  // почта для чека и запасной доставки — по желанию
-    if (v === "email") $("email").focus();
+    if (v === "email" && !noFocus) $("email").focus();
   }
 
   // Telegram: открыл приложение из профиля бота, не нажав «Старт», — бот не может писать ему; просим разрешение
@@ -705,7 +748,7 @@
     box.innerHTML = head + chatBox() + "<h2>Что дальше</h2><ul class=\"tl\">" + steps.map(function (x) {
       return '<li class="' + x[1] + '">' + esc(x[0]) + "</li>";
     }).join("") + "</ul>" + '<button class="gbtn" data-chat="' + esc(o.oid) + '" style="margin-top:12px"><span>💬 Вопрос по заказу</span><em>ответим здесь</em></button>' +
-      '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
+      againBtn(o) + '<button class="gbtn" data-again="1"><span>➕ Заказать выписку на другой адрес</span><em>' + rub(st.price) + "</em></button>";
     bottom.classList.toggle("hidden", ["awaiting_payment", "expired", "canceled"].indexOf(s) < 0);
     if ($("open-chat")) $("open-chat").onclick = function () { openChat(o.bot_url); };
     Array.prototype.forEach.call(box.querySelectorAll("[data-dl],[data-open]"), function (b) {
@@ -902,7 +945,7 @@
     var t = e.target.closest("button, a, label");
     if (!t) return;
     var v;
-    if ((v = t.getAttribute("data-kind"))) { st.kind = v; st.kindPicked = true; drawKinds(); return; }
+    if ((v = t.getAttribute("data-kind"))) { st.kind = v; st.kindPicked = true; drawKinds(); if (st.homeForm) { kindPicker(false); drawAddress(); } return; }
     if ((v = t.getAttribute("data-guide"))) { guide(v); return; }
     if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
@@ -939,6 +982,8 @@
       t.textContent = big ? "🔍 Мельче" : "🔍 Крупнее"; return;
     }
     if (t.hasAttribute("data-again")) { orderAgain(); return; }
+    if ((v = t.getAttribute("data-again-oid"))) { againOrder(v, t); return; }
+    if (st.homeForm && t.getAttribute("data-go") === "home" && t.closest(".picked")) { kindPicker($("kinds").classList.contains("hidden")); return; }
     if ((v = t.getAttribute("data-go"))) { stopPoll(); if (v === "address") { st.asked = 0; drawAddress(); } if (v === "orders") drawMyOrders(); show(v); return; }
   });
   $("to-address").onclick = function () { st.asked = 0; $("ask").classList.add("hidden"); drawAddress(); show("address"); };
