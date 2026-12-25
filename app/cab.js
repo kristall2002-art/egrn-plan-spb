@@ -243,6 +243,18 @@
     });
   }
 
+  // «Нашли объект» — клиенту штатная карточка «Нашли в Росреестре» с «Да, заказать», а не текст с инструкцией
+  // (KATE 1caba799, 26.12.2026: 18.12 Екатерине написали «вернитесь, выберите «Квартира» и впишите номер»)
+  function sendFound() {
+    var cad = $("conv-cad").value.trim();
+    if (!cad || !st.conv) { E.toast("Впишите кадастровый номер."); return; }
+    ask("Клиенту уйдёт карточка «Нашли в Росреестре»: адрес, площадь, номер " + cad + " и кнопки «Да, заказать» / «Нет, не мой». Отправить?", function () {
+      act({ act: "found", pf: st.conv.pf, cid: st.conv.cid, cad: cad }, function (ok) {
+        if (ok) { $("conv-cad").value = ""; openConv(st.conv.pf, st.conv.cid, $("conv-name").textContent); }
+      });
+    });
+  }
+
   // ── действия ──
   function act(body, then) {
     if (st.busy) { E.toast("Подождите — бот ещё отвечает на прошлое нажатие."); return; }
@@ -328,6 +340,7 @@
   });
   $("cab-file").onchange = function () { upload(this.files && this.files[0]); };
   $("conv-send").onclick = sendReply;
+  $("conv-found").onclick = sendFound;
   $("msgs-chat").onclick = openBot;
   window.__egrnCab = { st: st, mode: mode, load: load, openConv: openConv };  // для проверки
 })();

@@ -89,3 +89,8 @@ table.wk td { padding: 8px 4px; border-bottom: 1px solid #f0f2f4; }
 .ccard.fold .badge.red { background: #c63a22; color: #fff; }
 /* Фон карточек светлее порога затемнения (яркость выше ~205): в тёмной теме MAX на Android он темнеет вместе с текстом;
    значки «ждёт оплату» и «не выдан» — тёмные с белым текстом, их затемнение не трогает */
+
+/* «Нашли объект» над ответом клиенту (KATE 1caba799, 26.12.2026) */
+.found-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.found-row input { flex: 1 1 auto; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font: inherit; font-size: 15px; }
+.found-row .act { flex: 0 0 auto; margin: 0; }

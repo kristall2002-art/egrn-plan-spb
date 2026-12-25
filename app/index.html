@@ -12,7 +12,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
 <link rel="stylesheet" href="app.css?v=24">
-<link rel="stylesheet" href="cab.css?v=4">
+<link rel="stylesheet" href="cab.css?v=5">
 </head>
 <body>
 <main id="app">
@@ -249,6 +249,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div id="conv-list" class="conv"></div>
   <div class="spacer"></div>
   <div class="bottom">
+    <div class="found-row"><input id="conv-cad" placeholder="Кадастровый номер, если нашли объект" autocomplete="off"><button class="act go" id="conv-found">🔎 Нашли объект</button></div>
     <textarea id="conv-text" rows="3" placeholder="Ответ клиенту — уйдёт от бота как «Ответ техподдержки»"></textarea>
     <button class="main" id="conv-send">Отправить ответ</button>
   </div>
@@ -275,6 +276,6 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
 <script src="app.js?v=43"></script>
-<script src="cab.js?v=9"></script>
+<script src="cab.js?v=10"></script>
 </body>
 </html>
