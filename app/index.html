@@ -11,7 +11,7 @@ if (/[?&]p=tg(&|$)/.test(location.search) || /tgWebAppData=/.test(location.hash)
   document.write('<script src="tg-web-app.js?v=2eebd494"><\/script>');
 else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script>');
 </script>
-<link rel="stylesheet" href="app.css?v=23">
+<link rel="stylesheet" href="app.css?v=24">
 <link rel="stylesheet" href="cab.css?v=4">
 </head>
 <body>
@@ -119,6 +119,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
   <div class="bottom" id="pay-bottom">
     <button class="main" id="pay">🔒 Оплатить 500 ₽</button>
     <p class="note">Откроется защищённая страница ЮKassa.<span id="pay-chat-note"> Кнопка оплаты есть и в чате с ботом.</span></p>
+    <button class="sbp-alt" id="pay-sbp"><img src="sbp.svg" alt="СБП">Не открывается? Оплатить по СБП</button>
   </div>
 </section>
 
@@ -273,7 +274,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=42"></script>
+<script src="app.js?v=43"></script>
 <script src="cab.js?v=9"></script>
 </body>
 </html>

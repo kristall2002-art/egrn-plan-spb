@@ -218,18 +218,41 @@
   function continueOrder(btn) {
     stopPoll();
     if (btn) btn.disabled = true;
-    api("continue", {}).then(function (d) {
+    api("continue", { pay: 1 }).then(function (d) {
       if (btn) btn.disabled = false;
-      if (d.status === "order" && d.order) { openOrder(d.order); return; }
-      if (d.job) {
-        st.asked = 0; st.job = d.job; st.payUrl = null; st.againFrom = "";
-        if (d.kind && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
-        if (d.status === "checking") { $("checking-addr").textContent = d.address; show("checking"); }
-        pollCheck(d); return;
-      }
+      // неоплаченный — сразу оплата этого заказа, одно нажатие (решение KATE bf369157, 26.12.2026)
+      if (d.status === "pay" && d.url && d.order) { openOrder(d.order); payGo(d.order.oid, d.url); return; }
+      if (d.status === "paid_already" && d.order) { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
+      if ((d.status === "order" || d.status === "ok") && d.order) { openOrder(d.order); if (d.text) toast(d.text); return; }
+      if (d.job) { startJob(d); return; }
       $("unf-banner").classList.add("hidden");
       toast("Этот заказ уже не ждёт — введите адрес.");
     }).catch(function (e) { if (btn) btn.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+  // Объект уже известен (заказ по прежней цене, «Продолжить» найденного) — сразу «Нашли в Росреестре» и «Заказать»
+  function startJob(d) {
+    st.asked = 0; st.job = d.job; st.payUrl = null; st.againFrom = "";
+    if (d.kind && kindOf(d.kind)[0] === d.kind) { st.kind = d.kind; drawKinds(); drawAddress(); }
+    if (d.status === "checking") { $("checking-addr").textContent = d.address; show("checking"); }
+    pollCheck(d);
+  }
+  function payGo(oid, url) {
+    st.payUrl = url; st.payOid = oid; st.payAt = Date.now(); st.payUsed = true;
+    api("press", { what: "pay" }).catch(function () {}); payWait({ oid: oid, at: Date.now() }); openLink(url);
+  }
+  // «Оплатить по СБП» — запасной путь, когда страница ЮKassa не открывается (решение KATE bf369157, 26.12.2026)
+  function paySbp() {
+    var o = st.order;
+    if (!o || !o.oid) return;
+    $("pay-sbp").disabled = true;
+    api("sbp", { oid: o.oid }).then(function (d) {
+      $("pay-sbp").disabled = false;
+      if (d.status === "pay" && d.url) { if (d.order) { st.order = d.order; drawOrder(d.order); } payWait({ oid: o.oid, at: Date.now() }); openLink(d.url); return; }
+      if (d.job) { startJob(d); return; }
+      if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
+      if (d.order) { st.order = d.order; drawOrder(d.order); }
+      if (d.status !== "ok" && d.status !== "busy") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
+    }).catch(function (e) { $("pay-sbp").disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
   }
   // «Отменить заказ» на экране неоплаченного: в напоминании сказано «оплатить или отменить его можно в приложении»
   function cancelOrder(o) {
@@ -929,6 +952,7 @@
       if (d.order) { st.order = d.order; drawOrder(d.order); pollOrder(); }
       if (d.status === "pay" && d.url) { st.payUrl = d.url; st.payOid = o.oid; st.payAt = Date.now(); st.payUsed = true; go(d.url); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
+      if (d.job) { startJob(d); return; }  // цена сменилась — новый заказ на тот же объект (решение KATE bf369157)
       if (d.status === "busy" || (d.status === "ok" && d.paid)) return;
       if (d.status !== "ok") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
     }).catch(function (e) {
@@ -1047,6 +1071,7 @@
   $("order").onclick = makeOrder;
   $("fix").onclick = function () { api("press", { what: "fix" }).catch(function () {}); st.asked = 0; show("address"); };
   $("pay").onclick = pay;
+  $("pay-sbp").onclick = paySbp;
   $("g-pdf").onclick = guidePdf;
   $("g-other").onclick = function () { guide(st.guide === "simple" ? "ext" : "simple"); };
   $("chat-send").onclick = sendMsg;

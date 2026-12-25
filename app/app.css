@@ -213,3 +213,8 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 .result.big small { font-size: 14px; color: #31423a; }
 .omsgs { margin-bottom: 4px; }
 .msg button.link[data-order] { display: block; margin-top: 6px; text-align: left; }
+
+/* «Не открывается? Оплатить по СБП» под «Оплатить» — запасной путь мимо страницы ЮKassa (KATE bf369157, 26.12.2026) */
+button.sbp-alt { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 9px 14px; background: #fff; border: 1.5px solid #1d1d1f; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; color: #1d1d1f; }
+button.sbp-alt img { height: 26px; width: auto; }
+button.sbp-alt:disabled { opacity: .5; }
