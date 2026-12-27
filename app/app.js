@@ -511,7 +511,7 @@
       r.innerHTML = '<b class="t">' + (st.againFrom ? "✅ Объект из вашего заказа от " + esc(st.againFrom) : "✅ Нашли в Росреестре") +
         '</b><div class="addr">' + esc(o.address || d.address) + "</div>" +
         (o.cad ? "<small>Кадастровый номер " + esc(o.cad) + "</small>" : "") +
-        (o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "") +
+        (o.area_full ? "<small>Площадь " + esc(o.area_full) + "</small>" : o.area ? "<small>Площадь " + esc(o.area) + " м²</small>" : "") +
         (o.plot && o.plot.cad ? "<small>И участок под домом: " + esc(o.plot.cad) + (o.plot.area ? ", " + esc(o.plot.area) + " м²" : "") + "</small>" : "");
     } else {
       r.className = "result wait";
