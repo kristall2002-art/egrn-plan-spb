@@ -145,7 +145,7 @@
         $("dl-chat-t").textContent = "Здесь, в приложении";
         $("dl-chat-s").textContent = "скачаете её на экране заказа";
         $("keep-chat").classList.add("hidden");
-        $("backup-hint").textContent = "Чек придёт на неё сразу после оплаты. Если чат с ботом будет недоступен — пришлём туда и готовую выписку.";
+        $("backup-hint").textContent = "Если чат с ботом будет недоступен, пришлём готовую выписку на неё.";
         $("pay-chat-note").classList.add("hidden");
       }
       // вид объекта, выбранный в боте, — сразу здесь, если клиент ещё не выбрал сам (KATE 10.12.2026: выбрал в боте
@@ -529,8 +529,7 @@
       el.classList.toggle("on", el.getAttribute("data-delivery") === v);
     });
     $("email").classList.toggle("hidden", v !== "email");
-    $("email-hint").classList.toggle("hidden", v !== "email");  // почта доставки — она же для чека, второй раз не вводить
-    $("backup-box").classList.toggle("hidden", v === "email");  // почта для чека и запасной доставки — по желанию
+    $("backup-box").classList.toggle("hidden", v === "email");  // почта для готового заказа — по желанию; чек — нам, не клиенту
     if (v === "email" && !noFocus) $("email").focus();
   }
 
@@ -555,7 +554,7 @@
         return;
       }
       if (d.status === "pay") {
-        if (d.note) { $("backup-hint").textContent = d.note; toast(d.note, 7000); }  // почту не приняли для чека — чек нам, оплата как обычно
+        if (d.note) { $("backup-hint").textContent = d.note; toast(d.note, 7000); }  // почта не подошла — оплата как обычно
         st.payUrl = d.url; st.payOid = d.order.oid; st.payAt = Date.now(); st.payUsed = false; openOrder(d.order); return;
       }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот заказ уже оплачен — второй раз платить не нужно."); return; }
