@@ -139,7 +139,7 @@
     var pw = payWait();
     api("hello", { again: !!again, paywait: pw ? pw.oid : "" }).then(function (d) {
       st.price = d.price || 500;
-      // «Оплатить с iPhone» — адрес страницы перехода с сервера (pay_links.BRIDGE); нет адреса — нет кнопки
+      // «Оплатить в браузере» — адрес страницы перехода с сервера (pay_links.BRIDGE); нет адреса — нет кнопки
       st.bridge = d.bridge || "";
       $("pay-iphone").classList.toggle("hidden", !st.bridge); $("pay-iphone-note").classList.toggle("hidden", !st.bridge);
       // только приложение (Сергей через Проектирование 11.12.2026): выписка — здесь, на экране заказа; без «чата с ботом»
@@ -439,7 +439,7 @@
         // «не получается оплатить» — прямая оплата заказа по СБП мимо страницы ЮKassa (pay_help.py, Сергей через KATE 21.12.2026)
         (m.kind === "sbp" && m.url && m.dir === "out" ? '<button class="sbp" data-link="' + esc(m.url) + '">' +
           '<img src="sbp.svg" alt="СБП">Оплатить по СБП</button>' : "") +
-        (m.kind === "sbp" && m.oid && m.dir === "out" && st.bridge ? '<button class="sbp" data-iphone="' + esc(m.oid) + '">📱 Оплатить с iPhone</button>' : "") +
+        (m.kind === "sbp" && m.oid && m.dir === "out" && st.bridge ? '<button class="sbp" data-iphone="' + esc(m.oid) + '">🌐 Оплатить в браузере</button>' : "") +
         // наш ответ с кадастровым номером — «Это ваш объект?» и заказ по нему сразу (Сергей через KATE 18.12.2026)
         (m.offer && m.dir === "out" ? m.offer.map(function (o) {
           // номер — только когда кнопок несколько (дом и участок): одна — номер уже в тексте сообщения
@@ -941,16 +941,16 @@
     window.open(url, "_blank");
   }
 
-  // «Оплатить с iPhone»: страница перехода открывает оплату ЮKassa в Safari — на iPhone во встроенном окне Telegram
-  // страница ЮKassa бывает белой (KATE c9906409, 30.12.2026). Ссылку, которую страница не пускает, открываем как есть.
+  // «Оплатить в браузере»: страница перехода открывает оплату ЮKassa во внешнем браузере (iPhone — Safari, Android —
+  // свой) — во встроенном окне Telegram и MAX страница ЮKassa бывает белой (KATE c9906409, ec29e237, 30.12.2026). Ссылку, которую страница не пускает, открываем как есть.
   var YK = /^https:\/\/yoomoney\.ru\/checkout\/payments\/v2\/contract(\/[a-z]+)?\?orderId=[0-9a-f-]{36}$/;
-  function viaSafari(url) { return st.bridge && YK.test(url) ? st.bridge + encodeURIComponent(url) : url; }
-  // «Оплатить с iPhone» под нашим ответом «не получается оплатить» в «Переписке» (pay_help.py): ссылка — как «Оплатить» ещё раз
+  function viaBrowser(url) { return st.bridge && YK.test(url) ? st.bridge + encodeURIComponent(url) : url; }
+  // «Оплатить в браузере» под нашим ответом «не получается оплатить» в «Переписке» (pay_help.py): ссылка — как «Оплатить» ещё раз
   function payIphoneFor(oid, t) {
     t.disabled = true;
     api("repay", { oid: oid }).then(function (d) {
       t.disabled = false;
-      if (d.status === "pay" && d.url) { api("press", { what: "pay_iphone" }).catch(function () {}); payWait({ oid: oid, at: Date.now() }); openLink(viaSafari(d.url)); return; }
+      if (d.status === "pay" && d.url) { api("press", { what: "pay_iphone" }).catch(function () {}); payWait({ oid: oid, at: Date.now() }); openLink(viaBrowser(d.url)); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
       if (d.job) { startJob(d); return; }
       if (d.status === "ok" && d.order) { openOrder(d.order); return; }
@@ -961,7 +961,7 @@
   function pay(iphone) {
     var go = function (url) {
       api("press", { what: iphone ? "pay_iphone" : "pay" }).catch(function () {}); payWait({ oid: st.order.oid, at: Date.now() });
-      openLink(iphone ? viaSafari(url) : url);
+      openLink(iphone ? viaBrowser(url) : url);
     };
     var o = st.order;
     if (!o || !o.oid) { toast("Введите адрес ещё раз — сделаем заказ."); return; }
