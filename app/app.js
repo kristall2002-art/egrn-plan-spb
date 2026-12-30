@@ -139,6 +139,9 @@
     var pw = payWait();
     api("hello", { again: !!again, paywait: pw ? pw.oid : "" }).then(function (d) {
       st.price = d.price || 500;
+      // «Оплатить с iPhone» — адрес страницы перехода с сервера (pay_links.BRIDGE); нет адреса — нет кнопки
+      st.bridge = d.bridge || "";
+      $("pay-iphone").classList.toggle("hidden", !st.bridge); $("pay-iphone-note").classList.toggle("hidden", !st.bridge);
       // только приложение (Сергей через Проектирование 11.12.2026): выписка — здесь, на экране заказа; без «чата с ботом»
       st.appOnly = !!d.app_only;
       if (st.appOnly) {
@@ -436,6 +439,7 @@
         // «не получается оплатить» — прямая оплата заказа по СБП мимо страницы ЮKassa (pay_help.py, Сергей через KATE 21.12.2026)
         (m.kind === "sbp" && m.url && m.dir === "out" ? '<button class="sbp" data-link="' + esc(m.url) + '">' +
           '<img src="sbp.svg" alt="СБП">Оплатить по СБП</button>' : "") +
+        (m.kind === "sbp" && m.oid && m.dir === "out" && st.bridge ? '<button class="sbp" data-iphone="' + esc(m.oid) + '">📱 Оплатить с iPhone</button>' : "") +
         // наш ответ с кадастровым номером — «Это ваш объект?» и заказ по нему сразу (Сергей через KATE 18.12.2026)
         (m.offer && m.dir === "out" ? m.offer.map(function (o) {
           // номер — только когда кнопок несколько (дом и участок): одна — номер уже в тексте сообщения
@@ -937,17 +941,38 @@
     window.open(url, "_blank");
   }
 
-  function pay() {
-    var go = function (url) { api("press", { what: "pay" }).catch(function () {}); payWait({ oid: st.order.oid, at: Date.now() }); openLink(url); };
+  // «Оплатить с iPhone»: страница перехода открывает оплату ЮKassa в Safari — на iPhone во встроенном окне Telegram
+  // страница ЮKassa бывает белой (KATE c9906409, 30.12.2026). Ссылку, которую страница не пускает, открываем как есть.
+  var YK = /^https:\/\/yoomoney\.ru\/checkout\/payments\/v2\/contract(\/[a-z]+)?\?orderId=[0-9a-f-]{36}$/;
+  function viaSafari(url) { return st.bridge && YK.test(url) ? st.bridge + encodeURIComponent(url) : url; }
+  // «Оплатить с iPhone» под нашим ответом «не получается оплатить» в «Переписке» (pay_help.py): ссылка — как «Оплатить» ещё раз
+  function payIphoneFor(oid, t) {
+    t.disabled = true;
+    api("repay", { oid: oid }).then(function (d) {
+      t.disabled = false;
+      if (d.status === "pay" && d.url) { api("press", { what: "pay_iphone" }).catch(function () {}); payWait({ oid: oid, at: Date.now() }); openLink(viaSafari(d.url)); return; }
+      if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
+      if (d.job) { startJob(d); return; }
+      if (d.status === "ok" && d.order) { openOrder(d.order); return; }
+      if (d.status !== "busy") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
+    }).catch(function (e) { t.disabled = false; if (e.message !== "auth") toast("Нет связи. Попробуйте ещё раз."); });
+  }
+
+  function pay(iphone) {
+    var go = function (url) {
+      api("press", { what: iphone ? "pay_iphone" : "pay" }).catch(function () {}); payWait({ oid: st.order.oid, at: Date.now() });
+      openLink(iphone ? viaSafari(url) : url);
+    };
     var o = st.order;
     if (!o || !o.oid) { toast("Введите адрес ещё раз — сделаем заказ."); return; }
     var mine = st.payUrl && st.payOid === o.oid && o.status === "awaiting_payment", age = Date.now() - st.payAt;
     if (mine && !st.payUsed && age < 40 * 60000) { st.payUsed = true; go(st.payUrl); return; }
     // нажал ещё раз — платёж не прошёл: сервер сверит его с ЮKassa и сразу даст новую ссылку на этот же заказ
     // (KATE 16.12.2026, заказ be61c860: час открывалась одна и та же зависшая страница)
-    $("pay").disabled = true;
+    var btn = $(iphone ? "pay-iphone" : "pay");
+    btn.disabled = true;
     api("repay", { oid: o.oid }).then(function (d) {
-      $("pay").disabled = false;
+      btn.disabled = false;
       if (d.order) { st.order = d.order; drawOrder(d.order); pollOrder(); }
       if (d.status === "pay" && d.url) { st.payUrl = d.url; st.payOid = o.oid; st.payAt = Date.now(); st.payUsed = true; go(d.url); return; }
       if (d.status === "paid_already") { openOrder(d.order); toast("Этот адрес уже оплачен — второй раз платить не нужно."); return; }
@@ -955,7 +980,7 @@
       if (d.status === "busy" || (d.status === "ok" && d.paid)) return;
       if (d.status !== "ok") toast(d.text || "Оплата сейчас не открылась. Попробуйте ещё раз через минуту.");
     }).catch(function (e) {
-      $("pay").disabled = false;
+      btn.disabled = false;
       if (e.message === "auth") return;
       if (mine && age < 50 * 60000) { go(st.payUrl); return; }  // до сервера не достучались — прежняя ссылка ещё жива
       toast("Нет связи. Попробуйте ещё раз.");
@@ -1026,6 +1051,7 @@
     if ((v = t.getAttribute("data-mode"))) { st.mode = v; drawAddress(); return; }
     if ((v = t.getAttribute("data-delivery"))) { e.preventDefault(); setDelivery(v); return; }
     if ((v = t.getAttribute("data-link"))) { e.preventDefault(); botLink(v); return; }
+    if ((v = t.getAttribute("data-iphone"))) { payIphoneFor(v, t); return; }
     if ((v = t.getAttribute("data-law"))) { e.preventDefault(); law(v); return; }
     if (t.hasAttribute("data-chat")) { stopPoll(); chatOpen(t.getAttribute("data-chat")); return; }
     if ((v = t.getAttribute("data-pick"))) { pick(+v, t); return; }
@@ -1069,7 +1095,8 @@
   });
   $("order").onclick = makeOrder;
   $("fix").onclick = function () { api("press", { what: "fix" }).catch(function () {}); st.asked = 0; show("address"); };
-  $("pay").onclick = pay;
+  $("pay").onclick = function () { pay(false); };
+  $("pay-iphone").onclick = function () { pay(true); };
   $("pay-sbp").onclick = paySbp;
   $("g-pdf").onclick = guidePdf;
   $("g-other").onclick = function () { guide(st.guide === "simple" ? "ext" : "simple"); };
