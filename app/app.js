@@ -53,7 +53,7 @@
       pdf: "instrukciya_rasshirennaya_vypiska_gosuslugi.pdf"
     }
   };
-  var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 500,
+  var st = { kind: "flat", mode: "address", asked: 0, job: null, delivery: "max", order: null, price: 900,
              history: [], poll: null, payUrl: null, payOid: null, payAt: 0, payUsed: false, guide: "simple" };
 
   // состояние заказа словами — на баннере главного экрана и в «Моих заказах»
@@ -139,7 +139,7 @@
     if (PREVIEW) $("preview-note").classList.remove("hidden");
     var pw = payWait();
     api("hello", { again: !!again, paywait: pw ? pw.oid : "" }).then(function (d) {
-      st.price = d.price || 500;
+      st.price = d.price || 900;
       // «Оплатить в браузере» — адрес страницы перехода с сервера (pay_links.BRIDGE); нет адреса — нет кнопки
       st.bridge = d.bridge || "";
       $("pay-iphone").classList.toggle("hidden", !st.bridge); $("pay-iphone-note").classList.toggle("hidden", !st.bridge);
