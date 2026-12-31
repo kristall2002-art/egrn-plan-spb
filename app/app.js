@@ -21,7 +21,8 @@
   var CAD_EXAMPLE = "78:00:0000000:0000";
   // API — служба на нашем сервере. Адрес сервера из России не открывается (проверка «Пн» 02.12.2026), поэтому
   // страница с GitHub Pages ходит через посредника на reg.ru (~/egrn-plan-bot/miniapp/regru-proxy), он — на сервер по IPv6
-  var API = /github\.io$/.test(location.hostname) ? "https://rinazolotareva.ru/egrn-app/" : "/api/";
+  // копия на vypiski.vseti-site.ru (GitHub Pages, IP 108 и 109) — тот же посредник (Проектирование 76549dde, 31.12.2026)
+  var API = /github\.io$|^vypiski\.vseti-site\.ru$/.test(location.hostname) ? "https://rinazolotareva.ru/egrn-app/" : "/api/";
   var STEPS = ["Объект", "Адрес", "Оплата", "Выписка"];
   // Инструкции Госуслуг — прямо в приложении: шаги на экране и PDF со снимками — страницами там же; в чат — только копия,
   // если он открыт (Сергей через Проектирование 09.12.2026: из закрытого чата инструкция не доходила, клиентка Ирина).
