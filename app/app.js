@@ -159,6 +159,8 @@
       Array.prototype.forEach.call(document.querySelectorAll(".pv"), function (el) { el.textContent = rub(st.price); });
       $("order").textContent = "Заказать — " + rub(st.price);
       $("pay").textContent = "🔒 Оплатить " + rub(st.price);
+      // до оплаты — строка о работах Росреестра, пока её даёт сервер (rr_pause, до 11.01.2027; Проектирование 7cbf0d24)
+      ["rr-note", "rr-note-pay"].forEach(function (id) { $(id).textContent = d.notice || ""; $(id).classList.toggle("hidden", !d.notice); });
       var b = $("order-banner");
       if (d.order) {
         st.order = d.order;

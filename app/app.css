@@ -218,3 +218,6 @@ dt { color: var(--grey); } dd { margin: 0; font-weight: 500; word-break: break-w
 button.sbp-alt { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; margin-top: 10px; padding: 9px 14px; background: #fff; border: 1.5px solid #1d1d1f; border-radius: 12px; font: inherit; font-size: 15px; font-weight: 700; color: #1d1d1f; }
 button.sbp-alt img { height: 26px; width: auto; }
 button.sbp-alt:disabled { opacity: .5; }
+.rr-note { margin-top: 8px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #b45309; }
+.card .rr-note { margin: 10px 0 0; }
+.hero p.rr-note { margin-top: 6px; color: #ffe08a; }
