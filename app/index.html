@@ -26,7 +26,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <section id="s-home" class="screen">
   <div class="hero">
     <div class="hero-top"><h1>Выписка из ЕГРН</h1><b id="price">900 ₽</b></div>
-    <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР. Срок — от нескольких часов до двух дней.</p>
+    <p>Официальная, с подписью Росреестра. По всей России, кроме ДНР и ЛНР.<span class="srok"> Срок — от нескольких часов до двух дней.</span></p>
     <p class="rr-note hidden" id="rr-note"></p>
   </div>
   <!-- незаконченный заказ: «Продолжить» — сразу экран этого заказа (решение KATE 24.12.2026, доска #36) -->
@@ -110,7 +110,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
     <h3 id="pay-title">Заказ</h3>
     <dl>
       <dt>Адрес</dt><dd id="pay-addr"></dd>
-      <dt>Срок</dt><dd>от нескольких часов до двух дней</dd>
+      <dt class="srok">Срок</dt><dd class="srok">от нескольких часов до двух дней</dd>
       <dt>Куда придёт</dt><dd id="pay-where"></dd>
     </dl>
     <p class="rr-note hidden" id="rr-note-pay"></p>
@@ -209,6 +209,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 <section id="s-guide" class="screen hidden">
   <h2 id="g-title"></h2>
   <p id="g-lead" class="muted"></p>
+  <p class="rr-note hidden" id="g-rr"></p>
   <ol id="g-steps" class="gsteps"></ol>
   <p id="g-note" class="hint"></p>
   <p id="g-chat" class="hint hidden"></p>
@@ -278,7 +279,7 @@ else document.write('<script src="https://st.max.ru/js/max-web-app.js"><\/script
 </main>
 <div id="toast" class="toast hidden"></div>
 <div id="sheet" class="sheet hidden"><div class="sheet-box"><p id="sheet-text"></p><div class="row2"><button class="ghost" id="sheet-no">Отмена</button><button class="main" id="sheet-yes">Да</button></div></div></div>
-<script src="app.js?v=50"></script>
+<script src="app.js?v=51"></script>
 <script src="cab.js?v=10"></script>
 </body>
 </html>

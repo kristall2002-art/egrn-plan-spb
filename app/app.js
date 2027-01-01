@@ -161,6 +161,9 @@
       $("pay").textContent = "🔒 Оплатить " + rub(st.price);
       // до оплаты — строка о работах Росреестра, пока её даёт сервер (rr_pause, до 11.01.2027; Проектирование 7cbf0d24)
       ["rr-note", "rr-note-pay"].forEach(function (id) { $(id).textContent = d.notice || ""; $(id).classList.toggle("hidden", !d.notice); });
+      // пока строка стоит — срока «от нескольких часов до двух дней» нет нигде (Проектирование 7dd3f6e8); строка с сервера сняли — срок снова виден
+      st.notice = d.notice || ""; st.guideNote = d.guide_note || "";
+      Array.prototype.forEach.call(document.querySelectorAll(".srok"), function (el) { el.classList.toggle("hidden", !!st.notice); });
       var b = $("order-banner");
       if (d.order) {
         st.order = d.order;
@@ -789,7 +792,7 @@
       steps[2][1] = "done"; steps[3] = ["Выписка готова — скачайте её здесь", "cur"];
     } else if (s === "paid") {
       head = '<div class="result ok big"><b class="t">✅ Оплата получена, заказ в работе</b><small>Заказ №' + esc(o.short) +
-        (o.since ? ", оплачен " + esc(o.since) : "") + ". Срок — от нескольких часов до двух дней, в зависимости от работы Росреестра. " +
+        (o.since ? ", оплачен " + esc(o.since) : "") + (st.notice ? ". " + esc(st.notice) + " " : ". Срок — от нескольких часов до двух дней, в зависимости от работы Росреестра. ") +
         (app ? "Как только Росреестр выдаст выписку, она будет здесь, на этом экране." :
         "Как только Росреестр выдаст выписку, она придёт " + esc(o.where.replace("сюда, в этот чат", "в чат с ботом")) + " и будет здесь.") + "</small></div>" +
         (o.confirm ? confirmBox(o) : objectBox(o));
@@ -998,6 +1001,8 @@
     $("g-lead").textContent = g.lead;
     $("g-steps").innerHTML = g.steps.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
     $("g-note").textContent = g.note;
+    $("g-rr").textContent = key === "ext" ? st.guideNote || "" : "";  // «До 11 января Госуслуги… не принимают» — с сервера
+    $("g-rr").classList.toggle("hidden", !(key === "ext" && st.guideNote));
     $("g-note").classList.toggle("hidden", !g.note);
     $("g-chat").classList.add("hidden");
     $("g-other").textContent = key === "simple" ? "📘 Нужен план квартиры? Расширенная выписка" : "📘 Простая выписка — бесплатно, без плана";
